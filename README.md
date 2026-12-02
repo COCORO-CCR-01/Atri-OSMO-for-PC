@@ -4,7 +4,7 @@
 实时获取并显示 720p H.264 视频流。大疆官方没有提供 PC 端软件，这里是按相机
 自己的协议重新实现的接收端。
 
-![screenshot](docs/screenshot.png)
+![screenshot](osmo_stream/docs/screenshot.png)
 
 ## 快速开始
 
@@ -120,7 +120,7 @@ py -3.12 osmo_panel.py
 py -3.12 osmo_panel.py --ae     # 启动就打开软件自动曝光
 ```
 
-![控制面板](docs/panel.png)
+![控制面板](osmo_stream/docs/panel.png)
 
 | 标签页 | 内容 |
 |--------|------|
