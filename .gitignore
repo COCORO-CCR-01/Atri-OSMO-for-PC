@@ -1,0 +1,10 @@
+﻿__pycache__/
+*.pyc
+recordings/
+snapshots/
+*.h264
+*.mp4
+*.log
+dump/
+*.png
+!osmo_stream/docs/*.png
