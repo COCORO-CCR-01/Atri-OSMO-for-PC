@@ -290,3 +290,27 @@ osmo_stream/
 
 注意：Osmo 热点同时只允许一个客户端，PC 和手机不能同时连。
 
+
+## 原生 Windows 版（C# / WPF，推荐）
+
+`osmo_win/` 是重写后的原生客户端：WPF + 独立解码线程，界面不再卡顿。
+
+- 视频：`udt_cam.exe` 中继 → ffmpeg 解码 → `WriteableBitmap`（30 fps / 720p）
+- 控制：手柄 `5678` 的 DUML 总线（C# 版 `Duml` / `OsmoBus`）
+- 曝光：ISO / 快门 / 光圈统一在一个页面，选择即发，自动切 M 档
+- 云台：画面拖动 + 方向按钮 + 回中
+- 对焦：点画面即发归一化坐标
+
+构建/运行：
+
+```bat
+cd osmo_win
+dotnet build -c Release
+bin\Release\net10.0-windows\OsmoWin.exe
+```
+
+依赖：`.NET 10 SDK`、`osmo_stream/bin/udt_cam.exe`、一个 `ffmpeg.exe`
+（会自动找 Python 的 `imageio_ffmpeg` 自带版本）。
+
+![原生 Windows 版](osmo_stream/docs/win_panel.png)
+

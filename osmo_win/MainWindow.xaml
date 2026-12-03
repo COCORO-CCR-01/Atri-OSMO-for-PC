@@ -1,0 +1,108 @@
+<Window x:Class="OsmoWin.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Atri OSMO for PC" Height="840" Width="1420"
+        Background="#FF0E1014" WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="390"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="30"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Grid.Column="0" Background="Black" ClipToBounds="True">
+            <Image x:Name="VideoImage" Stretch="Uniform"
+                   MouseLeftButtonDown="Video_MouseDown"
+                   MouseMove="Video_MouseMove"
+                   MouseLeftButtonUp="Video_MouseUp"
+                   SnapsToDevicePixels="True"/>
+        </Border>
+
+        <Border Grid.Row="0" Grid.Column="1" Background="{StaticResource PanelBrush}">
+            <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0"
+                        Foreground="{StaticResource TextBrush}">
+                <TabItem><TabItem.Header><TextBlock Text="曝光" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock Text="曝光模式" Foreground="{StaticResource DimBrush}" Margin="0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="RbManual" Content="统一手动" IsChecked="True"
+                                         Checked="Manual_Checked"/>
+                            <RadioButton x:Name="RbAuto" Content="AUTO" Checked="Auto_Checked"/>
+                        </StackPanel>
+
+                        <TextBlock Text="ISO" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <ComboBox x:Name="ComboIso" SelectionChanged="Iso_Changed"></ComboBox>
+
+                        <TextBlock Text="快门" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <ComboBox x:Name="ComboShutter" SelectionChanged="Shutter_Changed"></ComboBox>
+
+                        <TextBlock Text="光圈" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <ComboBox x:Name="ComboAperture" SelectionChanged="Aperture_Changed"></ComboBox>
+
+                        <CheckBox x:Name="ChkAutoGain" Content="预览自动亮度（仅显示）"
+                                  Foreground="{StaticResource TextBrush}" IsChecked="True"
+                                  Margin="0,16,0,0"/>
+                        <TextBlock x:Name="TxtLuma" Text="亮度: --" Foreground="{StaticResource DimBrush}"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="云台" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <UniformGrid Columns="3" Width="220" HorizontalAlignment="Left">
+                            <Button Content=" "/>
+                            <Button Content="▲" Click="GimbalUp"/>
+                            <Button Content=" "/>
+                            <Button Content="◀" Click="GimbalLeft"/>
+                            <Button Content="●" Click="GimbalCenter"/>
+                            <Button Content="▶" Click="GimbalRight"/>
+                            <Button Content=" "/>
+                            <Button Content="▼" Click="GimbalDown"/>
+                            <Button Content=" "/>
+                        </UniformGrid>
+                        <TextBlock Text="步长 (°)" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <ComboBox x:Name="ComboStep"></ComboBox>
+                        <TextBlock Text="也可以在画面上按住拖动来转云台" Foreground="{StaticResource DimBrush}"
+                                   Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="拍摄" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <Button Content="拍照" Click="Photo_Click" Margin="0,4"/>
+                        <Button x:Name="BtnRecord" Content="开始录像" Click="Record_Click" Margin="0,4"/>
+                        <TextBlock Text="工作模式" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <ComboBox x:Name="ComboWorkMode" SelectionChanged="WorkMode_Changed"></ComboBox>
+                        <Button Content="重连相机" Click="Reconnect_Click" Margin="0,16,0,0"/>
+                        <TextBlock Text="记录文件：osmo_stream/recordings" Foreground="{StaticResource DimBrush}"
+                                   Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="关于" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock Text="Atri OSMO for PC" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="原生 WPF 版 DJI GO（Osmo Pro / X5）" Foreground="{StaticResource DimBrush}"
+                                   Margin="0,4,0,12"/>
+                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource DimBrush}">
+                            视频：UDT 9000 → udt_cam 中继 → ffmpeg 解码。&#x0a;
+                            控制：手柄 5678 的 DUML 总线。&#x0a;
+                            光圈 4 字节 LE f×100；快门 4 字节 01 den 80 00；对焦两点 float。
+                        </TextBlock>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </Border>
+
+        <StatusBar Grid.Row="1" Grid.ColumnSpan="2" Background="#FF15171C" Foreground="{StaticResource DimBrush}">
+            <StatusBarItem><TextBlock x:Name="StatusText" Text="启动中…" Foreground="{StaticResource DimBrush}"/></StatusBarItem>
+            <Separator/>
+            <StatusBarItem><TextBlock x:Name="GimbalText" Text="云台: --" Foreground="{StaticResource DimBrush}"/></StatusBarItem>
+            <Separator/>
+            <StatusBarItem><TextBlock x:Name="FpsText" Text="-- fps" Foreground="{StaticResource DimBrush}"/></StatusBarItem>
+        </StatusBar>
+    </Grid>
+</Window>
