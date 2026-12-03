@@ -72,6 +72,8 @@ public sealed class VideoPipeline : IDisposable
         return exe;
     }
 
+    public static string FindFfmpegPublic() => FindFfmpeg();
+
     public void Start(string cameraIp, string? bindIp, int relayPort = 9100)
     {
         Stop();

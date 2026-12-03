@@ -126,6 +126,11 @@ public sealed class OsmoBus : IDisposable
         Send(Camera, 0x02, 0x30, b);
     }
 
+    public void SetFocusModeAf() => Send(Camera, 0x02, 0x24, new byte[] { 1 });
+    public void TriggerAf() => Send(Camera, 0x02, 0x05, new byte[] { 0x03 });
+    public void SetVideoFormat(byte resolution, byte frameRate) =>
+        Send(Camera, 0x02, 0x18, new[] { resolution, frameRate });
+
     public void SetWorkMode(byte mode) => Send(Camera, 0x02, 0x10, new[] { mode });
     public void CapturePhoto() => Send(Camera, 0x02, 0x01, new byte[] { 1 });
     public void SetRecording(bool on) => Send(Camera, 0x02, 0x02, new[] { (byte)(on ? 1 : 0) });
