@@ -20,7 +20,7 @@ public sealed class OsmoBus : IDisposable
     private ushort _seq;
     private readonly object _sendGate = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<ushort, System.Threading.Tasks.TaskCompletionSource<byte?>> _photoReplies = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<ushort, System.Threading.Tasks.TaskCompletionSource<byte[]?>> _storageReplies = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(byte Command, ushort Sequence), System.Threading.Tasks.TaskCompletionSource<byte[]?>> _storageReplies = new();
     private long _attitudeAt;
     public bool HasFreshAttitude => Online && Environment.TickCount64 - Interlocked.Read(ref _attitudeAt) < 650;
 
@@ -86,9 +86,9 @@ public sealed class OsmoBus : IDisposable
 
     private void Handle(Duml.Packet p)
     {
-        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId == 0x71 && (p.Flags & 0x80) != 0)
+        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId is (0x71 or 0x72) && (p.Flags & 0x80) != 0)
         {
-            if (_storageReplies.TryGetValue(p.Seq, out var storage)) storage.TrySetResult(p.Data);
+            if (_storageReplies.TryGetValue((p.CmdId, p.Seq), out var storage)) storage.TrySetResult(p.Data);
             return;
         }
         if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId == 1 && (p.Flags & 0x80) != 0)
@@ -173,19 +173,22 @@ public sealed class OsmoBus : IDisposable
         return Send(Camera, 0x02, 0x18, [resolution, frameRate, state[15], state[16], state[17]], 0x40);
     }
 
-    public async System.Threading.Tasks.Task<byte[]?> QueryCardAsync()
+    public System.Threading.Tasks.Task<byte[]?> QueryCardAsync() => CardRequestAsync(0x71, 2);
+    public System.Threading.Tasks.Task<byte[]?> FormatMicroSdAsync() => CardRequestAsync(0x72, 10);
+
+    private async System.Threading.Tasks.Task<byte[]?> CardRequestAsync(byte command, int timeoutSeconds)
     {
-        ushort sequence;
+        (byte, ushort) key;
         var pending = new System.Threading.Tasks.TaskCompletionSource<byte[]?>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_sendGate)
         {
-            sequence = _seq;
-            _storageReplies[sequence] = pending;
-            if (!Send(Camera, 2, 0x71, [0], 0x40)) pending.TrySetResult(null);
+            key = (command, _seq);
+            _storageReplies[key] = pending;
+            if (!Send(Camera, 2, command, [0], 0x40)) pending.TrySetResult(null);
         }
-        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds)).ConfigureAwait(false); }
         catch (TimeoutException) { return null; }
-        finally { _storageReplies.TryRemove(sequence, out _); }
+        finally { _storageReplies.TryRemove(key, out _); }
     }
 
     public bool SetFocusMode(byte mode) => Send(Camera, 0x02, 0x24, [mode], 0x40);

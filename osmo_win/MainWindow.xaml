@@ -129,18 +129,27 @@
                         <TextBlock Text="机内录制格式（不改变 PC 预览录制）" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
                         <ComboBox x:Name="ComboFormat" SelectionChanged="Format_Changed"/>
                         <TextBlock x:Name="TxtFormatActual" Text="等待机内格式回读…" Margin="0,6"/>
-                        <TextBlock x:Name="TxtStorage" Text="TF 卡：等待读数…" Margin="0,6"/>
-                        <WrapPanel>
-                            <Button Content="读 TF 容量" Click="CardCapacity_Click"/>
-                            <Button Content="检查 FTP 媒体目录" Click="CameraFtp_Click"/>
-                        </WrapPanel>
-                        <TextBlock x:Name="TxtCardDetails" TextWrapping="Wrap" Margin="0,4"/>
-                        <TextBlock x:Name="TxtCameraFtp" TextWrapping="Wrap" Margin="0,4"/>
                         <TextBlock Text="工作模式" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
                         <ComboBox x:Name="ComboWorkMode" SelectionChanged="WorkMode_Changed"></ComboBox>
                         <Button Content="重连相机" Click="Reconnect_Click" Margin="0,16,0,0"/>
                         <TextBlock Text="记录文件：osmo_stream/recordings" Foreground="{StaticResource DimBrush}"
                                    Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="存储" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock Text="机内 microSD" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TxtStorage" Text="TF 卡：等待读数…" Margin="0,6"/>
+                        <Button Content="读 TF 容量" Click="CardCapacity_Click" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="TxtCardDetails" TextWrapping="Wrap" Margin="0,4"/>
+                        <Separator Margin="0,10"/>
+                        <Button Content="格式化存储卡…" Click="FormatCard_Click" HorizontalAlignment="Left" Foreground="#FFFFC486"/>
+                        <TextBlock Text="格式化会清空机内卡。请勿在操作中拔卡或断电。" TextWrapping="Wrap" Margin="0,4"/>
+                        <TextBlock x:Name="TxtFormatCard" TextWrapping="Wrap" Margin="0,4"/>
+                        <Separator Margin="0,10"/>
+                        <Button Content="检查 FTP 媒体目录" Click="CameraFtp_Click" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="TxtCameraFtp" TextWrapping="Wrap" Margin="0,4"/>
                     </StackPanel>
                 </TabItem>
 

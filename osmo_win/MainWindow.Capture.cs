@@ -98,7 +98,7 @@ public partial class MainWindow
 
     private async void StartTrail_Click(object sender, RoutedEventArgs e)
     {
-        if (_trail != null) return;
+        if (_trail != null || _formattingCard) return;
         bool stationary = TrailStationary.IsChecked == true;
         bool countdown = TrailCountdown.IsChecked == true;
         if ((!stationary && (_trailStart == null || !_bus.HasFreshAttitude)) || !CardReady() || _recording || _applyingExposure || _settingFocus)

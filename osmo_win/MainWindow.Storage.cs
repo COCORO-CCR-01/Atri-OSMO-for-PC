@@ -8,6 +8,65 @@ namespace OsmoWin;
 
 public partial class MainWindow
 {
+    private bool _formattingCard;
+
+    private bool CanFormatCard() => _bus.Online && !_recording && _trail == null &&
+        _bus.StorageState is { Length: >= 5 } s && s[4] <= 1 && (s[0] & 0xf8) == 0 &&
+        (s[1] & 2) != 0 && ((s[1] >> 2) & 15) is 0 or 2 or 4 or 8;
+
+    private async void FormatCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (_formattingCard || sender is not Button button) return;
+        if (!CanFormatCard()) { TxtFormatCard.Text = "需要已插卡且相机处于空闲拍照或录像模式。"; return; }
+        if (MessageBox.Show(this, "这会清空 Osmo 内的 microSD 卡。确定格式化？", "格式化存储卡",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!CanFormatCard()) { TxtFormatCard.Text = "卡或相机状态已改变，未发送。"; return; }
+        _formattingCard = true;
+        button.IsEnabled = false;
+        TxtCardDetails.Text = "";
+        TxtFormatCard.Text = "已请求格式化，等待机身状态；请勿拔卡或断电。";
+        try
+        {
+            var before = await Task.Run(_bus.QueryCardAsync);
+            if (!CanFormatCard() || before == null || CardInfo.Parse(before) is not { Inserted: true, State: 0 or 2 or 4 or 8 })
+            { TxtFormatCard.Text = "未能确认卡仍在且可格式化，未发送。"; return; }
+            var request = Task.Run(_bus.FormatMicroSdAsync);
+            bool observedFormatting = false;
+            bool accepted = false;
+            long deadline = Environment.TickCount64 + 45000;
+            while (_bus.Online && Environment.TickCount64 < deadline)
+            {
+                await Task.Delay(250);
+                if (_bus.StorageState is { Length: >= 4 } push && ((push[1] >> 2) & 15) == 5)
+                {
+                    observedFormatting = true;
+                    TxtFormatCard.Text = "机身正在格式化；请勿拔卡或断电。";
+                }
+                if (!request.IsCompleted) continue;
+                var ack = await request;
+                if (ack is { Length: > 0 } && ack[0] != 0)
+                { TxtFormatCard.Text = $"机身拒绝格式化（0x{ack[0]:X2}）。"; return; }
+                accepted = ack is { Length: > 0 };
+                var reply = await Task.Run(_bus.QueryCardAsync);
+                if (reply == null || CardInfo.Parse(reply) is not { } card) continue;
+                if (card.State == 5) { observedFormatting = true; continue; }
+                if (!observedFormatting && !accepted) break;
+                if (card.State is 7 or 12) continue;
+                if (card.State == 0 && card.HasCapacity)
+                {
+                    TxtFormatCard.Text = $"格式化完成：总容量 {card.Total:N0} MB，剩余 {card.Free:N0} MB。";
+                    return;
+                }
+                TxtFormatCard.Text = !card.Inserted ? "卡已移除，未确认格式化完成。" :
+                    card.State == 2 ? "格式化后机身仍判卡无效（2），未恢复可用。" :
+                    $"未确认卡可用（状态 {card.State}，请刷新容量）。";
+                return;
+            }
+            TxtFormatCard.Text = "未确认格式化完成；不会重试。请查看 TF 状态，格式化中勿拔卡或断电。";
+        }
+        finally { button.IsEnabled = true; _formattingCard = false; }
+    }
+
     private async void CardCapacity_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button) return;

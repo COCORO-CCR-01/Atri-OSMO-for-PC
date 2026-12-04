@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         SetupCombos();
         SetupMonitor();
         Loaded += (_, _) => Init();
-        Closing += (_, e) => { if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
+        Closing += (_, e) => { if (_formattingCard) { e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
         Closed += (_, _) => Cleanup();
         _video.FrameReady += OnFrame;
         _bus.Telemetry += OnTelemetry;
@@ -282,6 +282,7 @@ public partial class MainWindow : Window
                     2 => "卡无效",
                     3 => "写保护",
                     4 => "未格式化",
+                    5 => "格式化中",
                     8 => "已满",
                     _ => $"状态码 {stateCode}"
                 };
@@ -586,14 +587,14 @@ public partial class MainWindow : Window
 
     private void Photo_Click(object sender, RoutedEventArgs e)
     {
-        if (_trail != null) return;
+        if (_trail != null || _formattingCard) return;
         _bus.CapturePhoto();
         StatusText.Text = "拍照命令已发送";
     }
 
     private void Record_Click(object sender, RoutedEventArgs e)
     {
-        if (_trail != null) return;
+        if (_trail != null || _formattingCard) return;
         if (!_recording)
         {
             _recordFile = Path.Combine(AppContext.BaseDirectory, $"rec_{DateTime.Now:yyyyMMdd_HHmmss}.mp4");
@@ -633,7 +634,7 @@ public partial class MainWindow : Window
 
     private void WorkMode_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_trail != null) return;
+        if (_trail != null || _formattingCard) return;
         if (!IsLoaded || _bus == null || ComboWorkMode.SelectedItem == null) return;
         _bus.SetWorkMode((byte)ComboWorkMode.SelectedIndex);
         StatusText.Text = $"工作模式 -> {ComboWorkMode.SelectedItem}";
@@ -641,7 +642,7 @@ public partial class MainWindow : Window
 
     private void Reconnect_Click(object sender, RoutedEventArgs e)
     {
-        if (_trail != null) return;
+        if (_trail != null || _formattingCard) return;
         _video.Stop();
         _bus.Dispose();
         _targetInit = false;
