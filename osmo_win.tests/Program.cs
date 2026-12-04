@@ -42,4 +42,27 @@ if (follow.Next(2, 400, 100, 280, false, out _) != new ExposureStep(ExposureAxis
     follow.Next(0, 1600, 60, 280, false, out _) != new ExposureStep(ExposureAxis.Iso, 800) ||
     follow.Next(-2, 100, 200, 1600, true, out _) != null)
     throw new Exception("Incorrect exposure follow priority or bounds");
-Console.WriteLine("Protocol, preview, timed capture, TF and exposure vectors passed");
+Expect("4A00110003000000000001000000FFFF00", AlbumWire.ListRequest(3));
+Expect("4A201A00060000000000998601000100000000000000FFFFFFFF", AlbumWire.OriginalRequest(6, 99993));
+var list = new byte[31]; list[0] = 1; list[4] = 31;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan(12), 2656930);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan(16), 99993);
+var entries = AlbumWire.ParseList(list);
+if (entries.Count != 1 || entries[0] is not { Index: 99993, Size: 2656930, Type: 0 }) throw new Exception("Album list decoding failed");
+var inner = AlbumWire.Request(0, 1, 3, list);
+inner[3] |= 0x10;
+var wire = Duml.Build(1, 2, 0, 0x27, inner);
+var wrapped = new byte[wire.Length + 12];
+wrapped[2] = 1; wrapped[3] = 255; wrapped[4] = (byte)wrapped.Length;
+wrapped[8] = 0x4c; wrapped[9] = 0x10; wire.CopyTo(wrapped, 12);
+var decoder = new AlbumWire.Decoder();
+foreach (var unused in decoder.Feed([8, 8, .. wrapped[..9]], 11)) throw new Exception("Accepted partial album packet");
+int received = 0;
+foreach (var chunk in decoder.Feed(wrapped[9..], wrapped.Length - 9))
+{
+    if (chunk is not { Kind: 0, Type: 1, Session: 3, Sequence: 0, Last: true }) throw new Exception("Album packet decoding failed");
+    Expect(Convert.ToHexString(list), chunk.Bytes);
+    received++;
+}
+if (received != 1) throw new Exception("Missing album packet");
+Console.WriteLine("Protocol, preview, timed capture, TF, exposure and album vectors passed");
