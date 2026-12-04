@@ -7,6 +7,8 @@ static void Expect(string expected, byte[] actual)
         throw new Exception($"Expected {expected}, got {Convert.ToHexString(actual)}");
 }
 
+Expect("87000000D8FF80", OsmoBus.GimbalSpeedPayload(135, -40));
+Expect("00000000000080", OsmoBus.GimbalSpeedPayload(0, 0));
 Expect("011E8000", OsmoBus.ShutterPayload(30));
 Expect("01328000", OsmoBus.ShutterPayload(50));
 Expect("01648000", OsmoBus.ShutterPayload(100));

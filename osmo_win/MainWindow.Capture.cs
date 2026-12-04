@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     private CancellationTokenSource? _aimCancel;
     private Task? _aimSend;
+    private bool _aimMoving;
     private CancellationTokenSource? _trail;
     private (double Yaw, double Pitch)? _trailStart;
 
@@ -113,10 +114,8 @@ public partial class MainWindow
 
         var start = _trailStart.GetValueOrDefault();
         double endYaw = _bus.Yaw / 10.0, endPitch = _bus.Pitch / 10.0;
-        if (!stationary && (start.Pitch is < -90 or > 47 || endPitch is < -90 or > 47))
-        { TxtTrailStatus.Text = "起终点超出已配置的俯仰范围。"; return; }
-        double span = PreviewGeometry.WrapYaw(endYaw - start.Yaw);
-        var description = stationary ? "定点拍摄，不移动云台。" : $"云台将返回起点再沿短路径移动，航向 {span:+0.0;-0.0;0}°。请确认周围无遮挡。";
+        double span = endYaw - start.Yaw;
+        var description = stationary ? "定点拍摄，不移动云台。" : $"云台将返回起点再沿记录的航向坐标移动，航向 {span:+0.0;-0.0;0}°。请确认周围无遮挡。";
         if (MessageBox.Show(this, $"{description} 时长 {plan.DurationSeconds / 60} 分钟，预计 {count} 张。",
                             "开始轨迹延时", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
 
@@ -147,7 +146,7 @@ public partial class MainWindow
                 if (i > 0 && clock.Elapsed.TotalSeconds > plan.DurationSeconds + 1)
                     throw new InvalidOperationException("已超过计划结束时间，不补拍");
                 double t = due / plan.DurationSeconds;
-                double yaw = PreviewGeometry.WrapYaw(start.Yaw + span * t), pitch = start.Pitch + (endPitch - start.Pitch) * t;
+                double yaw = (start.Yaw + span * t), pitch = start.Pitch + (endPitch - start.Pitch) * t;
                 if (!stationary)
                 {
                     TxtTrailStatus.Text = $"移动到第 {i + 1}/{count} 个拍摄点…";
@@ -157,7 +156,7 @@ public partial class MainWindow
                     if (!await WaitCameraAsync(() =>
                     {
                         if (!_bus.HasFreshAttitude) throw new InvalidOperationException("云台遥测中断");
-                        if (Math.Abs(PreviewGeometry.WrapYaw(_bus.Yaw / 10.0 - yaw)) > 1.5 || Math.Abs(_bus.Pitch / 10.0 - pitch) > 1.5)
+                        if (Math.Abs(_bus.Yaw / 10.0 - yaw) > 1.5 || Math.Abs(_bus.Pitch / 10.0 - pitch) > 1.5)
                         { stableAt = -1; return false; }
                         if (stableAt < 0) stableAt = Environment.TickCount64;
                         return Environment.TickCount64 - stableAt >= 350;
@@ -179,7 +178,7 @@ public partial class MainWindow
                     skipped++; continue;
                 }
                 if (!CardReady() || _bus.StorageState![4] != 0 ||
-                    (!stationary && (!_bus.HasFreshAttitude || Math.Abs(PreviewGeometry.WrapYaw(_bus.Yaw / 10.0 - yaw)) > 1.5 || Math.Abs(_bus.Pitch / 10.0 - pitch) > 1.5)))
+                    (!stationary && (!_bus.HasFreshAttitude || Math.Abs(_bus.Yaw / 10.0 - yaw) > 1.5 || Math.Abs(_bus.Pitch / 10.0 - pitch) > 1.5)))
                     throw new InvalidOperationException("拍摄条件改变，不触发拍照");
                 if (i == 0) clock.Start();
                 var ack = await Task.Run(() => _bus.CapturePhotoConfirmedAsync(token), token);
@@ -198,7 +197,6 @@ public partial class MainWindow
                                 await WaitCameraAsync(() => _bus.StorageState is { Length: > 4 } s && s[4] == initial[4], 2000);
                 if (!restored) TxtTrailStatus.Text += "；原拍摄模式未确认恢复";
             }
-            _targetInit = false;
             _trail = null;
             BtnTrailStart.IsEnabled = true;
             BtnTrailStop.IsEnabled = false;

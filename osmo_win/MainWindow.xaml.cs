@@ -39,9 +39,6 @@ public partial class MainWindow : Window
     private Point? _aimOrigin;
     private readonly DispatcherTimer _aimTimer = new() { Interval = TimeSpan.FromMilliseconds(65) };
     private (double U, double V)? _focusPoint;
-    private double _yawTarget;
-    private double _pitchTarget;
-    private bool _targetInit;
     private double _gainSmoothed = 1.0;
 
     public MainWindow()
@@ -50,7 +47,7 @@ public partial class MainWindow : Window
         SetupCombos();
         SetupMonitor();
         Loaded += (_, _) => Init();
-        Closing += (_, e) => { if (_formattingCard) { e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
+        Closing += (_, e) => { if (_formattingCard) { e.Cancel = true; return; } if (_aimOrigin.HasValue || _aimSend is { IsCompleted: false }) { StopAim(); e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
         Closed += (_, _) => Cleanup();
         _video.FrameReady += OnFrame;
         _bus.Telemetry += OnTelemetry;
@@ -117,7 +114,6 @@ public partial class MainWindow : Window
         _bus.Connect(HandleIp, 5678, _localIp);
         _video.Start(CameraIp, _localIp);
         Task.Run(KickIdr);
-        _targetInit = false;
     }
 
     private void KickIdr()
@@ -289,12 +285,6 @@ public partial class MainWindow : Window
                 TxtStorage.Text = $"TF 卡：{card}";
                 HudStorage.Text = $"TF  {card}";
             }
-            if (!_targetInit && _bus.HasFreshAttitude)
-            {
-                _yawTarget = _bus.Yaw / 10.0;
-                _pitchTarget = _bus.Pitch / 10.0;
-                _targetInit = true;
-            }
             if (_bus.LensState is { Length: > 0 } lens)
                 TxtFocusMode.Text = "机身对焦模式：" + ((lens[0] & 3) switch { 0 => "MF", 1 => "单次 AF", 2 => "连续 AF", 3 => "追踪 AF", _ => "未知" });
             string state = _bus.Online ? "总线已连接" : "总线断开";
@@ -323,9 +313,7 @@ public partial class MainWindow : Window
     private void Preview_AimStart(object sender, MouseButtonEventArgs e)
     {
         var point = e.GetPosition(PreviewSurface);
-        if (_trail != null || !_bus.HasFreshAttitude || !_targetInit || !VideoBounds().Contains(point) || !PreviewSurface.CaptureMouse()) return;
-        _yawTarget = _bus.Yaw / 10.0;
-        _pitchTarget = _bus.Pitch / 10.0;
+        if (_trail != null || !_bus.HasFreshAttitude || _aimSend is { IsCompleted: false } || !VideoBounds().Contains(point) || !PreviewSurface.CaptureMouse()) return;
         _aimCancel = new CancellationTokenSource();
         _aimOrigin = point;
         PreviewSurface.Cursor = Cursors.Cross;
@@ -342,26 +330,34 @@ public partial class MainWindow : Window
         }
         var delta = Mouse.GetPosition(PreviewSurface) - origin;
         double yaw = PreviewGeometry.AimRate(delta.X), pitch = PreviewGeometry.AimRate(-delta.Y);
-        if ((yaw == 0 && pitch == 0) || (_aimSend is { IsCompleted: false })) return;
-        // Limit target lead so a slow or blocked gimbal cannot build up a large move.
-        double currentYaw = _bus.Yaw / 10.0, currentPitch = _bus.Pitch / 10.0;
-        _yawTarget = currentYaw + Math.Clamp(PreviewGeometry.WrapYaw(_yawTarget - currentYaw) + yaw * .065, -4, 4);
-        _pitchTarget = Math.Clamp(currentPitch + Math.Clamp(_pitchTarget - currentPitch + pitch * .065, -4, 4), -90, 47);
-        int y = (int)Math.Round(PreviewGeometry.WrapYaw(_yawTarget) * 10);
-        int p = (int)Math.Round(_pitchTarget * 10);
+        if (_aimSend is { IsCompleted: false }) return;
+        short y = (short)Math.Round(yaw * 10), p = (short)Math.Round(-pitch * 10);
+        if (y == 0 && p == 0 && !_aimMoving) return;
+        _aimMoving = y != 0 || p != 0;
         var gesture = _aimCancel!.Token;
-        _aimSend = Task.Run(() => { if (!gesture.IsCancellationRequested) _bus.SetGimbal(y, 0, p); });
+        _aimSend = Task.Run(() => { if (!gesture.IsCancellationRequested) _bus.SetGimbalSpeed(y, p); });
     }
 
     private void Preview_AimEnd(object sender, MouseEventArgs e) => StopAim();
 
     private void StopAim()
     {
+        bool active = _aimOrigin.HasValue;
         _aimCancel?.Cancel();
         _aimCancel?.Dispose();
         _aimCancel = null;
         _aimTimer.Stop();
         _aimOrigin = null;
+        _aimMoving = false;
+        if (active)
+        {
+            var previous = _aimSend;
+            _aimSend = Task.Run(async () =>
+            {
+                if (previous != null) await previous;
+                _bus.SetGimbalSpeed(0, 0);
+            });
+        }
         PreviewSurface.Cursor = Cursors.Arrow;
         if (PreviewSurface.IsMouseCaptured) PreviewSurface.ReleaseMouseCapture();
     }
@@ -406,13 +402,6 @@ public partial class MainWindow : Window
         _focusTimer.Start();
     }
 
-    private void SendGimbalTarget()
-    {
-        // targets are in degrees; the wire format uses 0.1 degree units
-        double yaw = PreviewGeometry.WrapYaw(_yawTarget);
-        _bus.SetGimbal((int)Math.Round(yaw * 10), 0, (int)Math.Round(_pitchTarget * 10));
-    }
-
     private int Step => int.Parse(ComboStep.SelectedItem?.ToString() ?? "5");
 
     private void GimbalUp(object sender, RoutedEventArgs e) => NudgeKey(0, Step);
@@ -421,24 +410,16 @@ public partial class MainWindow : Window
     private void GimbalRight(object sender, RoutedEventArgs e) => NudgeKey(Step, 0);
     private void GimbalCenter(object sender, RoutedEventArgs e)
     {
-        if (_trail != null) return;
-        _yawTarget = 0;
-        _pitchTarget = 0;
+        if (_trail != null || _formattingCard || _aimOrigin.HasValue || _aimSend is { IsCompleted: false }) return;
         _bus.CenterGimbal();
     }
 
     private void NudgeKey(int dyaw, int dpitch)
     {
-        if (_trail != null) return;
-        if (!_targetInit)
-        {
-            _yawTarget = _bus.Yaw / 10.0;
-            _pitchTarget = _bus.Pitch / 10.0;
-            _targetInit = true;
-        }
-        _yawTarget += dyaw;
-        _pitchTarget = Math.Clamp(_pitchTarget + dpitch, -90, 47);
-        SendGimbalTarget();
+        if (_trail != null || !_bus.HasFreshAttitude || _aimOrigin.HasValue || _aimSend is { IsCompleted: false }) return;
+        int yaw = _bus.Yaw + dyaw * 10;
+        int pitch = _bus.Pitch + dpitch * 10;
+        _bus.SetGimbal(yaw, 0, pitch);
     }
 
     // ------------------------------------------------------------ controls
@@ -642,10 +623,9 @@ public partial class MainWindow : Window
 
     private void Reconnect_Click(object sender, RoutedEventArgs e)
     {
-        if (_trail != null || _formattingCard) return;
+        if (_trail != null || _formattingCard || _aimOrigin.HasValue || _aimSend is { IsCompleted: false }) return;
         _video.Stop();
         _bus.Dispose();
-        _targetInit = false;
         Init();
     }
 

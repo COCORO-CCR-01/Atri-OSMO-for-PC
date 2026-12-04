@@ -218,6 +218,16 @@ public sealed class OsmoBus : IDisposable
         (command is 0x38 or 0x3A or 0x3C) && value <= 6 && Send(Camera, 0x02, command, [value], 0x40);
 
     // ---- gimbal -----------------------------------------------------------
+    internal static byte[] GimbalSpeedPayload(short yaw, short pitch)
+    {
+        byte[] data = [0, 0, 0, 0, 0, 0, 0x80];
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(), yaw);
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(4), pitch);
+        return data;
+    }
+
+    public bool SetGimbalSpeed(short yaw, short pitch) => Send(Gimbal, 0x04, 0x0C, GimbalSpeedPayload(yaw, pitch));
+
     public bool SetGimbal(int yaw, int roll, int pitch)
     {
         var b = new byte[10];
