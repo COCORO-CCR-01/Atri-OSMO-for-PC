@@ -53,6 +53,8 @@ SDK `DataCameraGetFileParams` 对应只读 `02/98`。实机 DCF 请求 `00` 返�
 
 SDK `DJIVideoPackManager.start()` 调用 `ServiceManager.setDataMode(true)`，`parseData` 交给独立相册解析器；本地 DJI GO APK 的 `libdjivideo.so` 也包含 `native_setDataMode`。对相册 List Request 仍只观察到 `00/27` 的内层 PUSH（`4a 03 …`），发送列表 ACK 后没有观察到内层 DATA，未得到真实文件名或原片。普通 FTP 依旧不能代替这条数据路径。
 
+进一步核对本地 X5 `encode_wifi`：`gUdtServer` 初始化数据包含 `9000` 和 `9001` 两个配置项，但 `UDT_Server_Init`（`0x1cf04`）只把第一项指针传给 `UDT_Server_Create`，符号表中的直接调用也只找到这一处。这个二进制里出现 `9001` 不等于它开启了监听。这与实机 `9000` 可连、`9001` 在列表请求期间及下载模式下仍未握手的观察一致，但不能排除 DJI GO 使用不同的 Osmo Pro 传输端点或初始化序列。
+
 ## 离线回归
 
 在仓库根目录运行：
