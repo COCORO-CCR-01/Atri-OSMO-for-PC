@@ -88,6 +88,27 @@ public partial class MainWindow
         finally { button.IsEnabled = true; }
     }
 
+    private async void DcfIndex_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || _formattingCard) return;
+        button.IsEnabled = false;
+        TxtDcfIndex.Text = "正在查询机内文件索引…";
+        try
+        {
+            var raw = await Task.Run(_bus.QueryDcfIndexAsync);
+            TxtDcfIndex.Text = raw switch
+            {
+                { Length: >= 7 } bytes when bytes[0] == 0 =>
+                    $"机身 DCF：当前目录编号 {System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(3))}；" +
+                    $"目录/文件编号上限 {System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(1))}/" +
+                    $"{System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(5))}。这是编号信息，不是文件列表。",
+                { Length: > 0 } bytes when bytes[0] != 0 => $"机身拒绝索引查询（0x{bytes[0]:X2}）。",
+                _ => "机身未返回有效的 DCF 索引。"
+            };
+        }
+        finally { button.IsEnabled = true; }
+    }
+
     private async void CameraFtp_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button) return;

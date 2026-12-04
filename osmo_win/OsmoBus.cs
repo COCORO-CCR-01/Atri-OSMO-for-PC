@@ -86,7 +86,7 @@ public sealed class OsmoBus : IDisposable
 
     private void Handle(Duml.Packet p)
     {
-        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId is (0x71 or 0x72) && (p.Flags & 0x80) != 0)
+        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId is (0x71 or 0x72 or 0x98) && (p.Flags & 0x80) != 0)
         {
             if (_storageReplies.TryGetValue((p.CmdId, p.Seq), out var storage)) storage.TrySetResult(p.Data);
             return;
@@ -174,6 +174,7 @@ public sealed class OsmoBus : IDisposable
     }
 
     public System.Threading.Tasks.Task<byte[]?> QueryCardAsync() => CardRequestAsync(0x71, 2);
+    public System.Threading.Tasks.Task<byte[]?> QueryDcfIndexAsync() => CardRequestAsync(0x98, 2);
     public System.Threading.Tasks.Task<byte[]?> FormatMicroSdAsync() => CardRequestAsync(0x72, 10);
 
     private async System.Threading.Tasks.Task<byte[]?> CardRequestAsync(byte command, int timeoutSeconds)
