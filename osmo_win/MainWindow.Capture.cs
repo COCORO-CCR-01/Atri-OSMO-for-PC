@@ -80,7 +80,8 @@ public partial class MainWindow
     private bool CardReady() => _bus.Online && _bus.StorageState is { Length: >= 5 } data &&
         (BinaryPrimitives.ReadUInt32LittleEndian(data) & 0x3e00) == 0x0200;
 
-    private void StopTrail_Click(object sender, RoutedEventArgs e) => _trail?.Cancel();
+    private CancellationTokenSource? _trailDrain;
+    private void StopTrail_Click(object sender, RoutedEventArgs e) => (_trailDrain ?? _trail)?.Cancel();
 
     private bool TryTrailPlan(out TrailPlan plan)
     {

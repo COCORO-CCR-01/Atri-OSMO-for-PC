@@ -41,28 +41,43 @@ public partial class MainWindow
         return AlbumWire.ParseList(data.ToArray());
     }
 
-    private async Task<List<AlbumWire.Entry>> ShootAndSaveAsync(List<AlbumWire.Entry> previous, string directory, long number, CancellationToken token)
+    private async Task<OsmoBus.ShotFile> CaptureTrailIdentityAsync(HashSet<uint> known, CancellationToken token)
     {
         var events = new ConcurrentDictionary<OsmoBus.ShotFile, byte>();
         void FileCreated(OsmoBus.ShotFile file) => events.TryAdd(file, 0);
         _bus.JpegCreated += FileCreated;
         try
         {
-            var ack = await Task.Run(() => _bus.CapturePhotoConfirmedAsync(token), token);
+            var ack = await Task.Run(() => _bus.CapturePhotoConfirmedAsync(token, finishIssued: true), token);
             if (ack != 0) throw new IOException(ack == null ? "单张拍摄应答超时，不重拍。" : $"相机拒绝拍照：0x{ack:X2}。");
-            if (!await WaitCameraAsync(() => !events.IsEmpty, 7500, token)) throw new IOException("未收到本次 JPEG 的落盘编号，不下载。");
-            await Task.Delay(350, token);
-            var known = previous.Where(x => x.Type == 0).Select(x => x.Index).ToHashSet();
-            if (events.Count != 1 || events.Keys.Single() is not { Size: > 0 } identity || known.Contains(identity.Index))
-                throw new IOException("本次拍照的 JPEG 身份不唯一或与旧片冲突，不下载。");
-            List<AlbumWire.Entry>? updated = null;
-            await InTrailAlbumAsync(async transfer =>
+            if (!await WaitCameraAsync(() => !events.IsEmpty, 7500)) throw new IOException("未收到本次 JPEG 的落盘编号，不下载。");
+            await Task.Delay(350);
+            if (events.Count != 1 || events.Keys.Single() is not { Size: > 0 and <= uint.MaxValue } identity || !known.Add(identity.Index))
+                throw new IOException("本次拍照的 JPEG 身份不唯一或与旧片冲突，不加入下载队列。");
+            return identity;
+        }
+        finally { _bus.JpegCreated -= FileCreated; }
+    }
+
+    private async Task DownloadTrailQueueAsync(List<OsmoBus.ShotFile> queue, string directory, CancellationToken token)
+    {
+        await InTrailAlbumAsync(async transfer =>
+        {
+            var album = await ReadTrailListAsync(transfer, token);
+            var jpeg = album.Where(e => e.Type == 0).ToLookup(e => e.Index);
+            var verified = new List<AlbumWire.Entry>(queue.Count);
+            foreach (var identity in queue)
             {
-                updated = await ReadTrailListAsync(transfer, token);
-                var fresh = updated.Where(e => e.Type == 0 && !known.Contains(e.Index)).ToArray();
-                if (events.Count != 1 || fresh.Length != 1 || fresh[0].Index != identity.Index || fresh[0].Size != identity.Size)
-                    throw new IOException("相册新增 JPEG 与落盘编号或大小不一致，不下载。");
-                string target = Path.Combine(directory, $"frame_{number:D8}.jpg");
+                var matches = jpeg[identity.Index].Take(2).ToArray();
+                if (matches.Length != 1 || matches[0].Size != identity.Size)
+                    throw new IOException($"卡内编号 {identity.Index} 缺失、重复或大小不符；没有用其他照片替代。");
+                verified.Add(matches[0]);
+            }
+            for (int i = 0; i < verified.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                TxtTrailStatus.Text = $"下载队列：{i + 1}/{verified.Count} · 机内编号 {verified[i].Index}…";
+                string target = Path.Combine(directory, $"frame_{i + 1:D8}.jpg");
                 string part = target + ".part";
                 bool created = false;
                 try
@@ -70,19 +85,16 @@ public partial class MainWindow
                     await using (var file = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
                     {
                         created = true;
-                        await transfer.ReceiveAsync(fresh[0], file, null, token);
+                        await transfer.ReceiveAsync(verified[i], file, null, token);
                         await file.FlushAsync(token);
                     }
                     token.ThrowIfCancellationRequested();
-                    if (events.Count != 1) throw new IOException("下载期间出现另一个 JPEG 身份，未纳入延时。");
                     File.Move(part, target);
                     created = false;
                 }
                 finally { if (created) try { File.Delete(part); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
-            }, token);
-            return updated!;
-        }
-        finally { _bus.JpegCreated -= FileCreated; }
+            }
+        }, token);
     }
 
     private async void StartTrail_Click(object sender, RoutedEventArgs e)
@@ -95,8 +107,9 @@ public partial class MainWindow
             _bus.StorageState is not { Length: >= 5 } initial || initial[4] > 1 || (initial[0] & 0xf8) != 0)
         { TxtTrailStatus.Text = "需空闲相机、正常 TF 卡；移动模式还需要起点和云台遥测。"; return; }
         if (!TryTrailPlan(out var plan)) { TxtTrailStatus.Text = "请检查拍摄时长和间隔。"; return; }
+        int multiplier = TrailSpeed.SelectedIndex switch { 1 => 5, 2 => 10, 3 => 20, 4 => 50, 5 => 100, _ => 0 };
         double? outputSeconds = null;
-        if (!string.IsNullOrWhiteSpace(TrailOutputSeconds.Text))
+        if (multiplier == 0 && !string.IsNullOrWhiteSpace(TrailOutputSeconds.Text))
         {
             if (!double.TryParse(TrailOutputSeconds.Text, out double value) || !double.IsFinite(value) || value <= 0)
             { TxtTrailStatus.Text = "成片时长需要是正数。"; return; }
@@ -119,7 +132,10 @@ public partial class MainWindow
         foreach (var item in Tabs.Items)
             if (item is TabItem { IsSelected: false, IsEnabled: true } tab) { tab.IsEnabled = false; tabs.Add(tab); }
         string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Osmo Timelapse", $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}");
-        long saved = 0;
+        var queue = new List<OsmoBus.ShotFile>();
+        var clock = new Stopwatch();
+        using var stopClock = token.Register(clock.Stop);
+        double lastShot = -plan.IntervalSeconds;
         bool moving = false, previewStopped = false;
         string result = "拍摄完成";
         try
@@ -131,18 +147,12 @@ public partial class MainWindow
             List<AlbumWire.Entry>? baseline = null;
             TxtTrailStatus.Text = "读取拍前文件清单…";
             await InTrailAlbumAsync(async a => baseline = await ReadTrailListAsync(a, token), token);
-            var clock = new Stopwatch();
+            var known = baseline!.Where(e => e.Type == 0).Select(e => e.Index).ToHashSet();
             long intervals = plan.Count - 1;
             for (long slot = 0; unlimited || slot <= intervals; slot++)
             {
                 token.ThrowIfCancellationRequested();
-                if (slot > 0)
-                {
-                    // Never catch up in a burst; resume at the first future slot.
-                    slot = Math.Max(slot, (long)Math.Ceiling(clock.Elapsed.TotalSeconds / plan.IntervalSeconds));
-                    if (!unlimited && slot > intervals) break;
-                }
-                double due = slot * plan.IntervalSeconds;
+                double due = Math.Max(plan.Due(slot), lastShot + plan.IntervalSeconds);
                 if (!CardReady() || _bus.StorageState![4] != 0) throw new IOException("卡或拍照模式不可用。");
                 if (!stationary)
                 {
@@ -167,10 +177,14 @@ public partial class MainWindow
                 while (due - clock.Elapsed.TotalSeconds is > .002 and var remaining)
                     await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, remaining)), token);
                 if (slot == 0) clock.Start();
-                if (slot > 0 && clock.Elapsed.TotalSeconds > due + 1) continue;
-                TxtTrailStatus.Text = $"拍摄并核对第 {saved + 1} 张，已保存 {saved} 张…";
-                baseline = await ShootAndSaveAsync(baseline!, directory, saved + 1, token);
-                saved++;
+                TxtTrailStatus.Text = $"拍摄第 {queue.Count + 1} 张 · 待下载 {queue.Count} 张…";
+                // Once the shutter is sent, finish identifying that shot even if Stop is pressed.
+                token.ThrowIfCancellationRequested();
+                lastShot = clock.Elapsed.TotalSeconds;
+                var identity = await CaptureTrailIdentityAsync(known, token);
+                queue.Add(identity);
+                await File.AppendAllTextAsync(Path.Combine(directory, "capture-queue.csv"),
+                    FormattableString.Invariant($"{queue.Count},{identity.Index},{identity.Size}\n"));
             }
         }
         catch (OperationCanceledException) { result = "已停止拍摄"; }
@@ -186,6 +200,37 @@ public partial class MainWindow
                     _bus.SetGimbal(_bus.Yaw, _bus.Roll, _bus.Pitch);
                 });
             }
+        }
+        clock.Stop();
+        BtnTrailStop.IsEnabled = false;
+        try
+        {
+            if (queue.Count > 0)
+            {
+                using var drain = new CancellationTokenSource();
+                _trailDrain = drain;
+                BtnTrailStop.Content = "取消下载 / 合成";
+                BtnTrailStop.IsEnabled = true;
+                await DownloadTrailQueueAsync(queue, directory, drain.Token);
+                if (multiplier != 0)
+                {
+                    double capturedSeconds = !unlimited && !token.IsCancellationRequested && result == "拍摄完成"
+                        ? plan.DurationSeconds : clock.Elapsed.TotalSeconds;
+                    outputSeconds = TrailPlan.OutputSeconds(capturedSeconds, multiplier, fps);
+                }
+                TxtTrailStatus.Text = $"{result}；正在合成 {queue.Count} 张…";
+                await Task.Run(() => TrailRender.RenderAsync(directory, queue.Count, fps, outputSeconds, drain.Token), drain.Token);
+                result += $"；已合成 {queue.Count} 张：{Path.Combine(directory, "timelapse.mp4")}";
+            }
+            else result += "；没有已确认的照片。";
+        }
+        catch (OperationCanceledException) { result += "；下载或合成已取消，卡上原片未改动。"; }
+        catch (Exception ex) { result += $"；下载或合成失败：{ex.Message}。原片留在卡上，队列及已下载照片在 {directory}"; }
+        finally
+        {
+            _trailDrain = null;
+            BtnTrailStop.IsEnabled = false;
+            BtnTrailStop.Content = "停止拍摄";
             if (previewStopped)
             {
                 try { if (initial[4] != 0 || _bus.StorageState is not { Length: >= 5 } s || s[4] != 0) await RestoreTrailModeAsync(initial[4]); }
@@ -193,23 +238,6 @@ public partial class MainWindow
                 await Task.Run(() => _video.Start(CameraIp, ip));
                 _ = Task.Run(KickIdr);
             }
-        }
-        // The interrupted frame may have completed its rename before a mode restore failed.
-        if (File.Exists(Path.Combine(directory, $"frame_{saved + 1:D8}.jpg"))) saved++;
-        BtnTrailStop.IsEnabled = false;
-        try
-        {
-            if (saved > 0)
-            {
-                TxtTrailStatus.Text = $"{result}；正在合成 {saved} 张…";
-                await TrailRender.RenderAsync(directory, saved, fps, outputSeconds, CancellationToken.None);
-                result += $"；已合成 {saved} 张：{Path.Combine(directory, "timelapse.mp4")}";
-            }
-            else result += "；没有已校验的照片可合成。";
-        }
-        catch (Exception ex) { result += $"；合成失败：{ex.Message}。原片保留在 {directory}"; }
-        finally
-        {
             TxtTrailStatus.Text = result;
             _trail = null;
             foreach (var tab in tabs) tab.IsEnabled = true;

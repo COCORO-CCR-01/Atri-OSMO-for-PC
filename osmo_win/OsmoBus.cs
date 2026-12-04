@@ -200,7 +200,7 @@ public sealed class OsmoBus : IDisposable
     public bool SetWorkMode(byte mode) => Send(Camera, 0x02, 0x10, [mode], 0x40);
     public bool CapturePhoto() => Send(Camera, 0x02, 0x01, [1], 0x40);
 
-    public async System.Threading.Tasks.Task<byte?> CapturePhotoConfirmedAsync(CancellationToken token)
+    public async System.Threading.Tasks.Task<byte?> CapturePhotoConfirmedAsync(CancellationToken token, bool finishIssued = false)
     {
         ushort sequence;
         var pending = new System.Threading.Tasks.TaskCompletionSource<byte?>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
@@ -211,7 +211,7 @@ public sealed class OsmoBus : IDisposable
             _photoReplies[sequence] = pending;
             if (!CapturePhoto()) pending.TrySetResult(null);
         }
-        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(3), token).ConfigureAwait(false); }
+        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(3), finishIssued ? CancellationToken.None : token).ConfigureAwait(false); }
         catch (TimeoutException) { return null; }
         finally { _photoReplies.TryRemove(sequence, out _); }
     }

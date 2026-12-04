@@ -26,6 +26,9 @@ if (PreviewGeometry.AimRate(12) != 0 || PreviewGeometry.AimRate(-200) != -32 ||
 if (!TrailPlan.TryCreate(1, 7, out var plan) || plan.Count != 9 || plan.Due(0) != 0 ||
     plan.Due(8) != 60 || plan.IntervalSeconds != 7.5 || TrailPlan.TryCreate(1, 61, out _))
     throw new Exception("Incorrect duration-based shooting plan");
+if (TrailPlan.OutputSeconds(600, 20, 30) != 30 || TrailPlan.OutputSeconds(120, 5, 24) != 24 ||
+    TrailPlan.OutputSeconds(.01, 100, 30) != 1.0 / 30)
+    throw new Exception("Incorrect time compression");
 if (plan.Position(0) != 0 || plan.Position(8) != 1 || plan.Position(12) != .5 || plan.Position(16) != 0 ||
     !TrailPlan.TryCreate(int.MaxValue, 5, out var longPlan) || longPlan.DurationSeconds != 128849018820L)
     throw new Exception("Incorrect unlimited ping-pong or long duration");

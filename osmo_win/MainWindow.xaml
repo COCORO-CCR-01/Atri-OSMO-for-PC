@@ -203,9 +203,21 @@
                             <TextBox x:Name="TrailInterval" Text="12" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,0,0"/>
                         </StackPanel>
                         <TextBlock Text="不限时模式中，时长指往返的单程时长。" TextWrapping="Wrap"/>
+                        <ComboBox x:Name="TrailSpeed" SelectedIndex="0" Margin="0,4" AutomationProperties.Name="成片时间倍率">
+                            <ComboBoxItem Content="高级：自定成片秒数 / 自然"/>
+                            <ComboBoxItem Content="简化：5×"/><ComboBoxItem Content="简化：10×"/>
+                            <ComboBoxItem Content="简化：20×"/><ComboBoxItem Content="简化：50×"/>
+                            <ComboBoxItem Content="简化：100×"/>
+                        </ComboBox>
+                        <TextBlock Text="拍摄优先；结束后排队下载并合成。倍率不改变拍摄间隔。" TextWrapping="Wrap"/>
                         <WrapPanel Margin="0,4,0,4">
                             <TextBlock Text="成片秒数（空=自然）" VerticalAlignment="Center"/>
-                            <TextBox x:Name="TrailOutputSeconds" Width="50" Margin="5,0,8,0"/>
+                            <TextBox x:Name="TrailOutputSeconds" Width="50" Margin="5,0,8,0">
+                                <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=TrailSpeed}" Value="0"><Setter Property="IsEnabled" Value="True"/></DataTrigger></Style.Triggers>
+                                </Style></TextBox.Style>
+                            </TextBox>
                             <TextBlock Text="FPS" VerticalAlignment="Center"/>
                             <TextBox x:Name="TrailOutputFps" Text="30" Width="40" Margin="5,0,0,0"/>
                         </WrapPanel>

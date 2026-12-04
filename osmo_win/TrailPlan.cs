@@ -12,6 +12,9 @@ internal readonly record struct TrailPlan(long DurationSeconds, long Count)
         return ((slot / leg & 1) == 0 ? offset : leg - offset) / (double)leg;
     }
 
+    public static double OutputSeconds(double captureSeconds, int multiplier, int fps) =>
+        System.Math.Max(1.0 / fps, captureSeconds / multiplier);
+
     public static bool TryCreate(int minutes, int interval, out TrailPlan plan)
     {
         plan = default;
