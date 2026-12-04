@@ -1,0 +1,43 @@
+[
+  {
+    "cmd": "02/18",
+    "target": "100e010000",
+    "reply": "e3",
+    "after": "001003010000",
+    "restore_reply": "00",
+    "restored_read": "001003010000"
+  },
+  {
+    "cmd": "02/18",
+    "target": "0a0e010000",
+    "reply": "e3",
+    "after": "001003010000",
+    "restore_reply": "00",
+    "restored_read": "001003010000"
+  },
+  {
+    "cmd": "02/18",
+    "target": "040e010000",
+    "reply": "e3",
+    "after": "001003010000",
+    "restore_reply": "00",
+    "restored_read": "001003010000"
+  },
+  {
+    "cmd": "02/18",
+    "target": "0403010000",
+    "reply": "00",
+    "after": "000403010000",
+    "restore_reply": "00",
+    "restored_read": "001003010000"
+  },
+  {
+    "cmd": "02/30",
+    "before": "e427433f3c012e3f",
+    "target": "0000003f0000003f",
+    "reply": "00",
+    "after": "000000003f0000003f0c08",
+    "restore_reply": "00",
+    "restored_read": "00e427433f3c012e3f0c08"
+  }
+]

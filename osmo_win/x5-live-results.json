@@ -1,0 +1,410 @@
+{
+  "reversible": true,
+  "baseline": {
+    "01/02/80": {
+      "length": 37,
+      "count": 15,
+      "hex": "00048000010000000000000000000000000000000000000000000000000000070001000004"
+    },
+    "01/02/81": {
+      "length": 91,
+      "count": 7,
+      "hex": "aa001e8000031700ff0301020110030100000200010002003500000102020005000300ff0500aa00328000640000000a00000001020000010001290303010000000000000000001f00000232000000000000000000000000006400"
+    },
+    "01/02/82": {
+      "length": 41,
+      "count": 1,
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "01/02/87": {
+      "length": 40,
+      "count": 4,
+      "hex": "85f307e702d6a3f03eaa004006e427433f3c012e3f027d9600960096000000000101000b020a0201"
+    },
+    "04/04/05": {
+      "length": 12,
+      "count": 14,
+      "hex": "3b005dffe1f980001f062001"
+    },
+    "04/04/24": {
+      "length": 83,
+      "count": 2,
+      "hex": "0001030102000002026400030264000402000005020500060264000702640008020f0009020f000a01000b01010c0264000d0223000e021e000f021e0010020000110101120101130101140101150100160101"
+    },
+    "04/04/27": {
+      "length": 5,
+      "count": 1,
+      "hex": "0080840000"
+    }
+  },
+  "storage": {
+    "inserted": false,
+    "status": 1,
+    "work_mode": 1
+  },
+  "reads": [
+    {
+      "cmd": "02/11",
+      "name": "work mode",
+      "payload": "",
+      "reply": "0001"
+    },
+    {
+      "cmd": "02/19",
+      "name": "video format",
+      "payload": "",
+      "reply": "001003010000"
+    },
+    {
+      "cmd": "02/1F",
+      "name": "exposure mode",
+      "payload": "",
+      "reply": "000100"
+    },
+    {
+      "cmd": "02/23",
+      "name": "metering",
+      "payload": "",
+      "reply": "0002"
+    },
+    {
+      "cmd": "02/25",
+      "name": "focus mode",
+      "payload": "",
+      "reply": "0001"
+    },
+    {
+      "cmd": "02/27",
+      "name": "aperture",
+      "payload": "",
+      "reply": "00aa00"
+    },
+    {
+      "cmd": "02/29",
+      "name": "shutter",
+      "payload": "",
+      "reply": "00011e8000"
+    },
+    {
+      "cmd": "02/2B",
+      "name": "ISO",
+      "payload": "",
+      "reply": "0003"
+    },
+    {
+      "cmd": "02/2D",
+      "name": "white balance",
+      "payload": "",
+      "reply": "000036"
+    },
+    {
+      "cmd": "02/2F",
+      "name": "EV",
+      "payload": "",
+      "reply": "0017"
+    },
+    {
+      "cmd": "02/31",
+      "name": "focus point",
+      "payload": "",
+      "reply": "00e427433f3c012e3f0c08"
+    },
+    {
+      "cmd": "02/69",
+      "name": "AE lock",
+      "payload": "",
+      "reply": "0000"
+    },
+    {
+      "cmd": "02/70",
+      "name": "system state",
+      "payload": "",
+      "reply": "000004800001"
+    },
+    {
+      "cmd": "02/71",
+      "name": "microSD",
+      "payload": "00",
+      "reply": "000200000000000000000000000000000000"
+    },
+    {
+      "cmd": "02/33",
+      "name": "metering area",
+      "payload": "",
+      "reply": "00290c08"
+    },
+    {
+      "cmd": "02/4D",
+      "name": "video output",
+      "payload": "",
+      "reply": "0003"
+    },
+    {
+      "cmd": "02/4F",
+      "name": "quick playback",
+      "payload": "",
+      "reply": "0000"
+    },
+    {
+      "cmd": "02/5F",
+      "name": "AEB parameters",
+      "payload": "",
+      "reply": "000303"
+    },
+    {
+      "cmd": "02/63",
+      "name": "video subtitles",
+      "payload": "",
+      "reply": "001f"
+    },
+    {
+      "cmd": "02/6B",
+      "name": "photo capture mode",
+      "payload": "",
+      "reply": "00010300ff0500"
+    },
+    {
+      "cmd": "02/99",
+      "name": "lens shot info",
+      "payload": "",
+      "reply": "00080001100000444a49204d46542031356d6d2046312e37204153504820000000000000000000"
+    },
+    {
+      "cmd": "02/9C",
+      "name": "video contrast enhance",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/A0",
+      "name": "audio parameters",
+      "payload": "",
+      "reply": "008300"
+    },
+    {
+      "cmd": "02/AC",
+      "name": "video encoder",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/BA",
+      "name": "image rotation",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/F9",
+      "name": "infinity focus",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/06",
+      "name": "USB state",
+      "payload": "",
+      "reply": "000000"
+    },
+    {
+      "cmd": "02/13",
+      "name": "image size",
+      "payload": "",
+      "reply": "000301"
+    },
+    {
+      "cmd": "02/9E",
+      "name": "white balance area",
+      "payload": "",
+      "reply": "00001810"
+    },
+    {
+      "cmd": "02/AE",
+      "name": "temporal noise reduction",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/B2",
+      "name": "record fan",
+      "payload": "",
+      "reply": "ff000000"
+    },
+    {
+      "cmd": "02/B7",
+      "name": "forearm LED",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/C5",
+      "name": "tap zoom",
+      "payload": "",
+      "reply": "e0"
+    },
+    {
+      "cmd": "02/C9",
+      "name": "defog",
+      "payload": "",
+      "reply": "e0"
+    }
+  ],
+  "writes": [
+    {
+      "cmd": "02/1E",
+      "name": "manual exposure mode",
+      "before": "01",
+      "tx": "0400",
+      "reply": "00",
+      "after": "04",
+      "verified": true,
+      "restore_reply": "00",
+      "restored": true
+    },
+    {
+      "cmd": "02/2A",
+      "name": "ISO",
+      "before": "03",
+      "target": "05",
+      "tx": "05",
+      "actual_before": "64000000",
+      "reply": "00",
+      "after": "05",
+      "actual_after": "90010000",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "03",
+      "restored": true
+    },
+    {
+      "cmd": "02/28",
+      "name": "shutter",
+      "before": "1e8000",
+      "target": "648000",
+      "tx": "01648000",
+      "actual_before": "1e8000",
+      "reply": "00",
+      "after": "648000",
+      "actual_after": "648000",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "1e8000",
+      "restored": true
+    },
+    {
+      "cmd": "02/26",
+      "name": "aperture request",
+      "before": "aa00",
+      "target": "9001",
+      "tx": "90010000",
+      "actual_before": "aa00",
+      "reply": "00",
+      "after": "aa00",
+      "actual_after": "9001",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "aa00",
+      "restored": true
+    },
+    {
+      "cmd": "02/18",
+      "name": "internal recording format",
+      "before": "1003010000",
+      "target": "0a03010000",
+      "tx": "0a03010000",
+      "reply": "00",
+      "after": "0a03010000",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "1003010000",
+      "restored": true
+    },
+    {
+      "cmd": "02/68",
+      "name": "AE lock",
+      "before": "00",
+      "target": "01",
+      "tx": "01",
+      "reply": "00",
+      "after": "01",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "00",
+      "restored": true
+    },
+    {
+      "cmd": "02/2C",
+      "name": "white balance preset",
+      "before": "003a",
+      "target": "013a",
+      "tx": "013a",
+      "reply": "00",
+      "after": "0131",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "003b",
+      "restored": true
+    },
+    {
+      "cmd": "02/22",
+      "name": "metering mode",
+      "before": "02",
+      "target": "01",
+      "tx": "01",
+      "reply": "00",
+      "after": "01",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "02",
+      "restored": true
+    },
+    {
+      "cmd": "02/38",
+      "name": "sharpness",
+      "before": "01",
+      "target": "02",
+      "tx": "02",
+      "reply": "00",
+      "after": "02",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "01",
+      "restored": true
+    },
+    {
+      "cmd": "02/3A",
+      "name": "contrast",
+      "before": "02",
+      "target": "03",
+      "tx": "03",
+      "reply": "00",
+      "after": "03",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "02",
+      "restored": true
+    },
+    {
+      "cmd": "02/3C",
+      "name": "saturation",
+      "before": "02",
+      "target": "03",
+      "tx": "03",
+      "reply": "00",
+      "after": "03",
+      "verified": true,
+      "restore_reply": "00",
+      "after_restore": "02",
+      "restored": true
+    },
+    {
+      "cmd": "02/30",
+      "name": "focus point coordinates (not optical focus)",
+      "tx": "0000003f0000003f",
+      "reply": "00",
+      "before": "e427433f3c012e3f",
+      "after": "000000003f0000003f0c08",
+      "verified": true,
+      "restored": true
+    }
+  ]
+}

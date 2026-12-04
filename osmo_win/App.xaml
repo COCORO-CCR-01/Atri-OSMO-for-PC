@@ -19,10 +19,12 @@
             <Setter Property="Padding" Value="8,4"/>
             <Setter Property="Margin" Value="2"/>
         </Style>
+        <DataTemplate x:Key="DropdownText"><TextBlock Text="{Binding}" Foreground="#FFF1F4FA"/></DataTemplate>
         <Style TargetType="ComboBox">
             <Setter Property="Margin" Value="2"/>
-            <Setter Property="Width" Value="130"/>
-            <Setter Property="Foreground" Value="Black"/>
+            <Setter Property="Width" Value="145"/>
+            <Setter Property="Foreground" Value="#FFF1F4FA"/>
+            <Setter Property="ItemTemplate" Value="{StaticResource DropdownText}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -32,25 +34,28 @@
                                           Focusable="False" ClickMode="Press">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="White" BorderBrush="#FF7A7F88" BorderThickness="1">
+                                        <Border x:Name="Shell" Background="#FF252B36" BorderBrush="#FF626E82"
+                                                BorderThickness="1" CornerRadius="4">
                                             <Grid>
-                                                <ContentPresenter Margin="6,3,22,3"
+                                                <ContentPresenter Margin="8,5,24,5" IsHitTestVisible="False"
                                                                   Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                                  TextElement.Foreground="Black"/>
-                                                <Path Data="M0,0 L4,4 L8,0 Z" Fill="#FF333333"
-                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                                  ContentTemplate="{StaticResource DropdownText}"/>
+                                                <Path Data="M0,0 L4,4 L8,0 Z" Fill="#FFE4EBFA"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0"/>
                                             </Grid>
                                         </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#FF374358"/></Trigger>
+                                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.5"/></Trigger>
+                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                             </ToggleButton>
-                            <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
-                                   AllowsTransparency="True" StaysOpen="False">
-                                <Border Background="White" BorderBrush="#FF7A7F88" BorderThickness="1"
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                                   AllowsTransparency="True">
+                                <Border Background="#FF202631" BorderBrush="#FF626E82" BorderThickness="1"
                                         MinWidth="{TemplateBinding ActualWidth}">
-                                    <ScrollViewer MaxHeight="240">
-                                        <ItemsPresenter/>
-                                    </ScrollViewer>
+                                    <ScrollViewer MaxHeight="240"><ItemsPresenter/></ScrollViewer>
                                 </Border>
                             </Popup>
                         </Grid>
@@ -59,8 +64,20 @@
             </Setter>
         </Style>
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="Black"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#FFF1F4FA"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Row" Background="Transparent" Padding="8,5">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#FF334461"/></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#FF435773"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="TabItem">
             <Setter Property="Foreground" Value="Black"/>

@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 recordings/
 snapshots/
@@ -8,3 +8,7 @@ snapshots/
 dump/
 *.png
 !osmo_stream/docs/*.png
+/osmo_win/bin/
+/osmo_win/obj/
+/osmo_win.tests/bin/
+/osmo_win.tests/obj/

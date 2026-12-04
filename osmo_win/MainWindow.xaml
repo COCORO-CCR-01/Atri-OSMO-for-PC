@@ -14,16 +14,37 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0" Grid.Column="0" Background="Black" ClipToBounds="True">
-            <Grid>
-                <Image x:Name="VideoImage" Stretch="Uniform"
-                       MouseLeftButtonDown="Video_MouseDown"
-                       MouseMove="Video_MouseMove"
-                       MouseLeftButtonUp="Video_MouseUp"
-                       SnapsToDevicePixels="True"/>
+            <Grid x:Name="PreviewSurface" Background="Transparent" SizeChanged="Preview_SizeChanged"
+                  MouseLeftButtonDown="Preview_Focus" MouseRightButtonDown="Preview_AimStart"
+                  MouseRightButtonUp="Preview_AimEnd" LostMouseCapture="Preview_AimEnd">
+                <Image x:Name="VideoImage" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsHitTestVisible="False" SnapsToDevicePixels="True"/>
                 <Canvas x:Name="Overlay" IsHitTestVisible="False">
+                    <Image x:Name="MonitorMask" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                    <Path x:Name="MonitorGuides" Stroke="#BFFFFFFF" StrokeThickness="1"/>
                     <Rectangle x:Name="FocusBox" Width="64" Height="64" Stroke="#FF32FF64"
                                StrokeThickness="2" Visibility="Collapsed"/>
                 </Canvas>
+                <Border VerticalAlignment="Top" Margin="14" Padding="12,8"
+                        Background="#CE14171C" CornerRadius="6" IsHitTestVisible="False">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock x:Name="HudStorage" DockPanel.Dock="Right" Text="TF  —"
+                                   Foreground="#FFF0C97A" Margin="16,0,0,0"/>
+                        <TextBlock x:Name="HudExposure" Text="等待相机数据…" TextTrimming="CharacterEllipsis"
+                                   FontWeight="SemiBold"/>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="MonitorHistogram" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                        Margin="14" Padding="8" Background="#D0171B23" CornerRadius="4" IsHitTestVisible="False">
+                    <StackPanel>
+                        <TextBlock x:Name="MonitorLevels" Text="预览亮度分布" FontSize="11"/>
+                        <Polyline x:Name="MonitorHistogramLine" Width="152" Height="48" Stroke="#FFB9E3FF" StrokeThickness="1.2"/>
+                    </StackPanel>
+                </Border>
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="14" Padding="12,7"
+                        Background="#CE14171C" CornerRadius="6" IsHitTestVisible="False">
+                    <TextBlock x:Name="HudCapture" Text="机内录像格式  —"/>
+                </Border>
             </Grid>
         </Border>
 
@@ -34,9 +55,9 @@
                     <StackPanel Margin="12">
                         <TextBlock Text="曝光模式" Foreground="{StaticResource DimBrush}" Margin="0,4"/>
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="RbManual" Content="统一手动" IsChecked="True"
+                            <RadioButton x:Name="RbManual" Content="统一手动"
                                          Checked="Manual_Checked"/>
-                            <RadioButton x:Name="RbAuto" Content="AUTO" Checked="Auto_Checked"/>
+                            <RadioButton x:Name="RbAuto" Content="连续自动曝光 (P)" Checked="Auto_Checked"/>
                         </StackPanel>
 
                         <TextBlock Text="ISO" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
@@ -46,13 +67,38 @@
                         <ComboBox x:Name="ComboShutter" SelectionChanged="Shutter_Changed"></ComboBox>
 
                         <TextBlock Text="光圈" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
-                        <ComboBox x:Name="ComboAperture" SelectionChanged="Aperture_Changed"></ComboBox>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="ComboAperture" AutomationProperties.AutomationId="ApertureSelection"/>
+                            <Button x:Name="BtnApplyAperture" Content="应用光圈" Click="ApplyAperture_Click"
+                                    AutomationProperties.AutomationId="ApplyAperture"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtApertureResult" Text="选择 f 值后点应用" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="ApertureResult"/>
 
+                        <TextBlock x:Name="TxtExposureActual" Text="等待相机曝光读数…" Margin="0,12,0,0"/>
                         <CheckBox x:Name="ChkAutoGain" Content="预览自动亮度（仅显示）"
                                   Foreground="{StaticResource TextBrush}" IsChecked="False"
                                   Margin="0,16,0,0"/>
                         <TextBlock x:Name="TxtLuma" Text="亮度: --" Foreground="{StaticResource DimBrush}"
                                    Margin="0,6,0,0"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="图像" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock x:Name="TxtImageState" Text="等待相机图像参数…" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <TextBlock Text="白平衡预设"/>
+                        <ComboBox x:Name="ComboWhiteBalance" SelectionChanged="ImageSetting_Changed"/>
+                        <TextBlock Text="测光模式" Margin="0,10,0,0"/>
+                        <ComboBox x:Name="ComboMetering" SelectionChanged="ImageSetting_Changed"/>
+                        <TextBlock Text="AE 锁定" Margin="0,10,0,0"/>
+                        <ComboBox x:Name="ComboAeLock" SelectionChanged="ImageSetting_Changed"/>
+                        <TextBlock Text="锐度（相机档位）" Margin="0,10,0,0"/>
+                        <ComboBox x:Name="ComboSharpness" SelectionChanged="ImageSetting_Changed"/>
+                        <TextBlock Text="对比度（相机档位）" Margin="0,10,0,0"/>
+                        <ComboBox x:Name="ComboContrast" SelectionChanged="ImageSetting_Changed"/>
+                        <TextBlock Text="饱和度（相机档位）" Margin="0,10,0,0"/>
+                        <ComboBox x:Name="ComboSaturation" SelectionChanged="ImageSetting_Changed"/>
                     </StackPanel>
                 </TabItem>
 
@@ -71,7 +117,7 @@
                         </UniformGrid>
                         <TextBlock Text="步长 (°)" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
                         <ComboBox x:Name="ComboStep"></ComboBox>
-                        <TextBlock Text="也可以在画面上按住拖动来转云台" Foreground="{StaticResource DimBrush}"
+                        <TextBlock Text="取景区左键选对焦点；按住右键当摇杆，松开停止。" Foreground="{StaticResource DimBrush}"
                                    Margin="0,12,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                 </TabItem>
@@ -80,8 +126,16 @@
                     <StackPanel Margin="12">
                         <Button Content="拍照" Click="Photo_Click" Margin="0,4"/>
                         <Button x:Name="BtnRecord" Content="开始录像" Click="Record_Click" Margin="0,4"/>
-                        <TextBlock Text="录制分辨率" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
+                        <TextBlock Text="机内录制格式（不改变 PC 预览录制）" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
                         <ComboBox x:Name="ComboFormat" SelectionChanged="Format_Changed"/>
+                        <TextBlock x:Name="TxtFormatActual" Text="等待机内格式回读…" Margin="0,6"/>
+                        <TextBlock x:Name="TxtStorage" Text="TF 卡：等待读数…" Margin="0,6"/>
+                        <WrapPanel>
+                            <Button Content="读 TF 容量" Click="CardCapacity_Click"/>
+                            <Button Content="检查 FTP 媒体目录" Click="CameraFtp_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtCardDetails" TextWrapping="Wrap" Margin="0,4"/>
+                        <TextBlock x:Name="TxtCameraFtp" TextWrapping="Wrap" Margin="0,4"/>
                         <TextBlock Text="工作模式" Foreground="{StaticResource DimBrush}" Margin="0,12,0,2"/>
                         <ComboBox x:Name="ComboWorkMode" SelectionChanged="WorkMode_Changed"></ComboBox>
                         <Button Content="重连相机" Click="Reconnect_Click" Margin="0,16,0,0"/>
@@ -90,6 +144,47 @@
                     </StackPanel>
                 </TabItem>
 
+                <TabItem><TabItem.Header><TextBlock Text="对焦/延时" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock x:Name="TxtFocusMode" Text="对焦模式：等待读数…"/>
+                        <WrapPanel Margin="0,4,0,12">
+                            <Button Content="连续 AF" Click="ContinuousFocus_Click"/>
+                            <Button Content="单次 AF" Click="SingleFocus_Click"/>
+                        </WrapPanel>
+                        <TextBlock Text="轨迹延时 · 每到一站拍一张" FontWeight="SemiBold"/>
+                        <TextBlock Text="先用云台对准起点并记录，再移动到终点。需插入正常 TF 卡；仅在操作区域无障碍时启动。" TextWrapping="Wrap" Margin="0,6"/>
+                        <CheckBox x:Name="TrailStationary" Content="定点间隔拍摄（不移动云台）" Margin="0,6,0,4"/>
+                        <CheckBox x:Name="TrailCountdown" Content="准备完成后倒计时 3 秒" Margin="0,2,0,4"/>
+                        <Button Content="记录当前姿态为起点" Click="SaveTrailStart_Click"/>
+                        <TextBlock x:Name="TxtTrailStart" Text="起点：未记录" Margin="0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6">
+                            <TextBlock Text="时长（分钟）" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TrailDuration" Text="1" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,14,0"/>
+                            <TextBlock Text="间隔（秒）" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TrailInterval" Text="5" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,0,0"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="BtnTrailStart" Content="用当前姿态作终点并开拍" Click="StartTrail_Click"/>
+                            <Button x:Name="BtnTrailStop" Content="停止" Click="StopTrail_Click" IsEnabled="False"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtTrailPlan" Text="" TextWrapping="Wrap" Margin="0,4"/>
+                        <TextBlock x:Name="TxtTrailStatus" Text="待机" TextWrapping="Wrap" Margin="0,6"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem><TabItem.Header><TextBlock Text="取景" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
+                    <StackPanel Margin="12">
+                        <TextBlock Text="取景辅助（仅显示）" FontSize="16" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="AssistGrid" Content="三分网格" Margin="0,12,0,0" Click="MonitorSettings_Changed"/>
+                        <CheckBox x:Name="AssistFrame" Content="2.35:1 构图框" Margin="0,10,0,0" Click="MonitorSettings_Changed"/>
+                        <CheckBox x:Name="AssistHistogram" Content="亮度直方图 / 高光占比" Margin="0,10,0,0" Click="MonitorSettings_Changed"/>
+                        <CheckBox x:Name="AssistZebra" Content="高光斑马纹" Margin="0,10,0,0" Click="MonitorSettings_Changed"/>
+                        <TextBlock Text="斑马纹阈值（预览信号百分比）" Margin="0,6,0,2"/>
+                        <ComboBox x:Name="AssistThreshold" SelectionChanged="MonitorSettings_Changed"/>
+                        <CheckBox x:Name="AssistPeaking" Content="峰值辅助（边缘高亮）" Margin="0,10,0,0" Click="MonitorSettings_Changed"/>
+                        <TextBlock Text="取景辅助基于原始预览帧，不修改机身曝光或录像。峰值不代表已合焦。" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </TabItem>
                 <TabItem><TabItem.Header><TextBlock Text="关于" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
                     <StackPanel Margin="12">
                         <TextBlock Text="Atri OSMO for PC" FontSize="18" FontWeight="SemiBold"/>
@@ -98,7 +193,7 @@
                         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource DimBrush}">
                             视频：UDT 9000 → udt_cam 中继 → ffmpeg 解码。&#x0a;
                             控制：手柄 5678 的 DUML 总线。&#x0a;
-                            光圈 4 字节 LE f×100；快门 4 字节 01 den 80 00；对焦两点 float。
+                            光圈 4 字节 LE f×100；快门 01 + 带倒数标志的 LE16 + 小数字节；对焦两点 float。
                         </TextBlock>
                     </StackPanel>
                 </TabItem>

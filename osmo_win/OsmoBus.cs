@@ -18,11 +18,17 @@ public sealed class OsmoBus : IDisposable
     private Thread? _reader;
     private volatile bool _running;
     private ushort _seq;
+    private readonly object _sendGate = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ushort, System.Threading.Tasks.TaskCompletionSource<byte?>> _photoReplies = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ushort, System.Threading.Tasks.TaskCompletionSource<byte[]?>> _storageReplies = new();
+    private long _attitudeAt;
+    public bool HasFreshAttitude => Online && Environment.TickCount64 - Interlocked.Read(ref _attitudeAt) < 650;
 
     public bool Online { get; private set; }
     public int Pitch { get; private set; }
     public int Roll { get; private set; }
     public int Yaw { get; private set; }
+    public byte[]? StorageState { get; private set; }
     public byte[]? CameraState { get; private set; }
     public byte[]? LensState { get; private set; }
     public event Action? Telemetry;
@@ -37,6 +43,9 @@ public sealed class OsmoBus : IDisposable
             s.Connect(new IPEndPoint(IPAddress.Parse(host), port));
             s.NoDelay = true;
             s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            s.SendTimeout = 1000;
+            CameraState = StorageState = LensState = null;
+            Interlocked.Exchange(ref _attitudeAt, 0);
             _sock = s;
             _running = true;
             Online = true;
@@ -77,75 +86,143 @@ public sealed class OsmoBus : IDisposable
 
     private void Handle(Duml.Packet p)
     {
+        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId == 0x71 && (p.Flags & 0x80) != 0)
+        {
+            if (_storageReplies.TryGetValue(p.Seq, out var storage)) storage.TrySetResult(p.Data);
+            return;
+        }
+        if (p.Src == Camera && p.Dst == App && p.CmdSet == 2 && p.CmdId == 1 && (p.Flags & 0x80) != 0)
+        {
+            if (_photoReplies.TryGetValue(p.Seq, out var pending))
+                pending.TrySetResult(p.Data.Length > 0 ? p.Data[0] : null);
+            return;
+        }
         if (p.Src == 0x04 && p.CmdSet == 0x04 && p.CmdId == 0x05 && p.Data.Length >= 6)
         {
             Pitch = BinaryPrimitives.ReadInt16LittleEndian(p.Data.AsSpan(0));
             Roll = BinaryPrimitives.ReadInt16LittleEndian(p.Data.AsSpan(2));
             Yaw = BinaryPrimitives.ReadInt16LittleEndian(p.Data.AsSpan(4));
+            Interlocked.Exchange(ref _attitudeAt, Environment.TickCount64);
             Telemetry?.Invoke();
         }
         else if (p.Src == Camera && p.CmdSet == 0x02 && (p.Flags & 0x80) == 0)
         {
-            if (p.CmdId == 0x81) CameraState = p.Data;
+            if (p.CmdId == 0x80) StorageState = p.Data;
+            else if (p.CmdId == 0x81) CameraState = p.Data;
             else if (p.CmdId == 0x87) LensState = p.Data;
             Telemetry?.Invoke();
         }
     }
 
-    public void Send(byte dst, byte cmdSet, byte cmdId, byte[]? data = null)
+    public bool Send(byte dst, byte cmdSet, byte cmdId, byte[]? data = null, byte flags = 0)
     {
-        var sock = _sock;
-        if (sock == null || !Online) return;
-        var pkt = Duml.Build(App, dst, cmdSet, cmdId, data ?? Array.Empty<byte>(), _seq++);
-        try { sock.Send(pkt); } catch { }
+        lock (_sendGate)
+        {
+            var sock = _sock;
+            if (sock == null || !Online) return false;
+            var pkt = Duml.Build(App, dst, cmdSet, cmdId, data ?? Array.Empty<byte>(), _seq++, flags);
+            try
+            {
+                int offset = 0;
+                while (offset < pkt.Length)
+                {
+                    int sent = sock.Send(pkt.AsSpan(offset));
+                    if (sent == 0) return false;
+                    offset += sent;
+                }
+                return true;
+            }
+            catch (SocketException) { return false; }
+            catch (ObjectDisposedException) { return false; }
+        }
     }
 
     // ---- camera -----------------------------------------------------------
-    public void EnsureManual() => Send(Camera, 0x02, 0x1E, new byte[] { 1 });
-    public void SetExposureMode(byte mode) => Send(Camera, 0x02, 0x1E, new[] { mode });
-    public void SetIso(byte code) => Send(Camera, 0x02, 0x2A, new[] { code });
+    public bool SetExposureMode(byte mode) => Send(Camera, 0x02, 0x1E, new[] { mode, (byte)0 }, 0x40);
+    public bool SetIso(byte code) => Send(Camera, 0x02, 0x2A, new[] { code }, 0x40);
 
-    public void SetAperture(double f)
+    public bool SetAperture(double f)
     {
         var b = new byte[4];
         BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)Math.Round(f * 100));
-        Send(Camera, 0x02, 0x26, b);
+        return Send(Camera, 0x02, 0x26, b, 0x40);
     }
 
-    public void SetShutterRecip(int denominator)
+    internal static byte[] ShutterPayload(int denominator)
     {
-        int d = Math.Clamp(denominator, 1, 255);
-        Send(Camera, 0x02, 0x28, new byte[] { 0x01, (byte)d, 0x80, 0x00 });
+        if (denominator is < 1 or > 0x7fff) throw new ArgumentOutOfRangeException(nameof(denominator));
+        byte[] b = [1, 0, 0, 0];
+        BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(1), (ushort)(0x8000 | denominator));
+        return b;
     }
 
-    public void SetFocusPoint(double u, double v)
+    public bool SetShutterRecip(int denominator) => Send(Camera, 0x02, 0x28, ShutterPayload(denominator), 0x40);
+
+    public bool SetFocusPoint(double u, double v)
     {
         var b = new byte[8];
         BitConverter.GetBytes((float)u).CopyTo(b, 0);
         BitConverter.GetBytes((float)v).CopyTo(b, 4);
-        Send(Camera, 0x02, 0x30, b);
+        return Send(Camera, 0x02, 0x30, b, 0x40);
     }
 
-    public void SetFocusModeAf() => Send(Camera, 0x02, 0x24, new byte[] { 1 });
-    public void TriggerAf() => Send(Camera, 0x02, 0x05, new byte[] { 0x03 });
-    public void SetVideoFormat(byte resolution, byte frameRate) =>
-        Send(Camera, 0x02, 0x18, new[] { resolution, frameRate });
+    public bool SetVideoFormat(byte resolution, byte frameRate)
+    {
+        // Keep existing lens FOV / secondary-stream values rather than inventing defaults.
+        if (CameraState is not { Length: >= 18 } state) return false;
+        return Send(Camera, 0x02, 0x18, [resolution, frameRate, state[15], state[16], state[17]], 0x40);
+    }
 
-    public void SetWorkMode(byte mode) => Send(Camera, 0x02, 0x10, new[] { mode });
-    public void CapturePhoto() => Send(Camera, 0x02, 0x01, new byte[] { 1 });
+    public async System.Threading.Tasks.Task<byte[]?> QueryCardAsync()
+    {
+        ushort sequence;
+        var pending = new System.Threading.Tasks.TaskCompletionSource<byte[]?>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_sendGate)
+        {
+            sequence = _seq;
+            _storageReplies[sequence] = pending;
+            if (!Send(Camera, 2, 0x71, [0], 0x40)) pending.TrySetResult(null);
+        }
+        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+        catch (TimeoutException) { return null; }
+        finally { _storageReplies.TryRemove(sequence, out _); }
+    }
+
+    public bool SetFocusMode(byte mode) => Send(Camera, 0x02, 0x24, [mode], 0x40);
+    public bool SetWorkMode(byte mode) => Send(Camera, 0x02, 0x10, [mode], 0x40);
+    public bool CapturePhoto() => Send(Camera, 0x02, 0x01, [1], 0x40);
+
+    public async System.Threading.Tasks.Task<byte?> CapturePhotoConfirmedAsync(CancellationToken token)
+    {
+        ushort sequence;
+        var pending = new System.Threading.Tasks.TaskCompletionSource<byte?>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_sendGate)
+        {
+            token.ThrowIfCancellationRequested();
+            sequence = _seq;
+            _photoReplies[sequence] = pending;
+            if (!CapturePhoto()) pending.TrySetResult(null);
+        }
+        try { return await pending.Task.WaitAsync(TimeSpan.FromSeconds(3), token).ConfigureAwait(false); }
+        catch (TimeoutException) { return null; }
+        finally { _photoReplies.TryRemove(sequence, out _); }
+    }
     public void SetRecording(bool on) => Send(Camera, 0x02, 0x02, new[] { (byte)(on ? 1 : 0) });
-    public void SetWhiteBalance(byte idx) => Send(Camera, 0x02, 0x2C, new[] { idx });
-    public void SetSharpness(byte v) => Send(Camera, 0x02, 0x38, new[] { v });
+    public bool SetWhiteBalance(byte preset, byte temperature) => Send(Camera, 0x02, 0x2C, [preset, temperature], 0x40);
+    public bool SetMetering(byte mode) => Send(Camera, 0x02, 0x22, [mode], 0x40);
+    public bool SetAeLock(bool locked) => Send(Camera, 0x02, 0x68, [(byte)(locked ? 1 : 0)], 0x40);
+    public bool SetImageLevel(byte command, byte value) =>
+        (command is 0x38 or 0x3A or 0x3C) && value <= 6 && Send(Camera, 0x02, command, [value], 0x40);
 
     // ---- gimbal -----------------------------------------------------------
-    public void SetGimbal(int yaw, int roll, int pitch)
+    public bool SetGimbal(int yaw, int roll, int pitch)
     {
         var b = new byte[10];
         BinaryPrimitives.WriteInt16LittleEndian(b.AsSpan(0), (short)yaw);
         BinaryPrimitives.WriteInt16LittleEndian(b.AsSpan(2), (short)roll);
         BinaryPrimitives.WriteInt16LittleEndian(b.AsSpan(4), (short)pitch);
         b[8] = 0x01;
-        Send(Gimbal, 0x04, 0x0A, b);
+        return Send(Gimbal, 0x04, 0x0A, b);
     }
 
     public void CenterGimbal() => SetGimbal(0, 0, 0);
