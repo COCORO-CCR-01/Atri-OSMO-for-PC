@@ -10,7 +10,7 @@ public partial class MainWindow
 {
     private bool _formattingCard;
 
-    private bool CanFormatCard() => _bus.Online && !_recording && _trail == null &&
+    private bool CanFormatCard() => _albumRun == null && _bus.Online && !_recording && _trail == null &&
         _bus.StorageState is { Length: >= 5 } s && s[4] <= 1 && (s[0] & 0xf8) == 0 &&
         (s[1] & 2) != 0 && ((s[1] >> 2) & 15) is 0 or 2 or 4 or 8;
 

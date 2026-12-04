@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         SetupMonitor();
         SetupExposureFollow();
         Loaded += (_, _) => Init();
-        Closing += (_, e) => { if (_exposureFollow != null) { _exposureFollow.Cancel(); e.Cancel = true; return; } if (_formattingCard) { e.Cancel = true; return; } if (_aimOrigin.HasValue || _aimSend is { IsCompleted: false }) { StopAim(); e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
+        Closing += (_, e) => { if (_albumRun != null) { _albumRun.Cancel(); e.Cancel = true; return; } if (_exposureFollow != null) { _exposureFollow.Cancel(); e.Cancel = true; return; } if (_formattingCard) { e.Cancel = true; return; } if (_aimOrigin.HasValue || _aimSend is { IsCompleted: false }) { StopAim(); e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
         Closed += (_, _) => Cleanup();
         _video.FrameReady += OnFrame;
         _bus.Telemetry += OnTelemetry;
@@ -315,7 +315,7 @@ public partial class MainWindow : Window
     private void Preview_AimStart(object sender, MouseButtonEventArgs e)
     {
         var point = e.GetPosition(PreviewSurface);
-        if (_trail != null || !_bus.HasFreshAttitude || _aimSend is { IsCompleted: false } || !VideoBounds().Contains(point) || !PreviewSurface.CaptureMouse()) return;
+        if (_albumRun != null || _trail != null || !_bus.HasFreshAttitude || _aimSend is { IsCompleted: false } || !VideoBounds().Contains(point) || !PreviewSurface.CaptureMouse()) return;
         _aimCancel = new CancellationTokenSource();
         _aimOrigin = point;
         PreviewSurface.Cursor = Cursors.Cross;
@@ -366,7 +366,7 @@ public partial class MainWindow : Window
 
     private void Preview_Focus(object sender, MouseButtonEventArgs e)
     {
-        if (_trail != null || _aimOrigin.HasValue || VideoImage.Source == null) return;
+        if (_albumRun != null || _trail != null || _aimOrigin.HasValue || VideoImage.Source == null) return;
         var rect = VideoBounds();
         var p = e.GetPosition(PreviewSurface);
         if (rect.Width < 2 || rect.Height < 2 || !rect.Contains(p)) return;

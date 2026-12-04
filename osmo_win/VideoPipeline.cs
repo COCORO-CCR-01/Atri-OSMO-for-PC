@@ -37,7 +37,7 @@ public sealed class VideoPipeline : IDisposable
         return name;
     }
 
-    private static string FindUdt()
+    internal static string FindUdt()
     {
         var root = Path.GetFullPath(Path.Combine(BaseDir, "..", "..", "..", ".."));
         var exe = FindExe("udt_cam.exe",
