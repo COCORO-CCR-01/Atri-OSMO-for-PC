@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../osmo_win/Duml.cs;../osmo_win/CrcTables.cs;../osmo_win/OsmoBus.cs;../osmo_win/PreviewGeometry.cs;../osmo_win/TrailPlan.cs;../osmo_win/CardInfo.cs" />
+    <Compile Include="../osmo_win/Duml.cs;../osmo_win/CrcTables.cs;../osmo_win/OsmoBus.cs;../osmo_win/PreviewGeometry.cs;../osmo_win/TrailPlan.cs;../osmo_win/CardInfo.cs;../osmo_win/ExposureFollowPlan.cs" />
   </ItemGroup>
 </Project>

@@ -52,7 +52,7 @@
             <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource TextBrush}">
                 <TabItem><TabItem.Header><TextBlock Text="曝光" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
-                    <StackPanel Margin="12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                         <TextBlock Text="曝光模式" Foreground="{StaticResource DimBrush}" Margin="0,4"/>
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="RbManual" Content="统一手动"
@@ -81,7 +81,24 @@
                                   Margin="0,16,0,0"/>
                         <TextBlock x:Name="TxtLuma" Text="亮度: --" Foreground="{StaticResource DimBrush}"
                                    Margin="0,6,0,0"/>
-                    </StackPanel>
+                        <Expander Header="PC 跟随曝光 · 光圈兜底" Foreground="{StaticResource TextBrush}" Margin="0,14,0,0" IsExpanded="True">
+                            <StackPanel Margin="0,4,0,0">
+                                <TextBlock Text="ISO 范围（最低 / 最高）"/>
+                                <StackPanel Orientation="Horizontal"><ComboBox x:Name="FollowIsoMin"/><ComboBox x:Name="FollowIsoMax"/></StackPanel>
+                                <TextBlock Text="快门分母（最慢 / 最快）" Margin="0,4,0,0"/>
+                                <StackPanel Orientation="Horizontal"><ComboBox x:Name="FollowSlow"/><ComboBox x:Name="FollowFast"/></StackPanel>
+                                <TextBlock Text="光圈范围（最大开口 / 最小开口）" Margin="0,4,0,0"/>
+                                <StackPanel Orientation="Horizontal"><ComboBox x:Name="FollowOpen"/><ComboBox x:Name="FollowClosed"/></StackPanel>
+                                <TextBlock Text="曝光补偿（EV）" Margin="0,4,0,0"/>
+                                <ComboBox x:Name="FollowEv" HorizontalAlignment="Left"/>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button x:Name="FollowStart" Content="启动 PC 跟随" Click="StartExposureFollow_Click"/>
+                                    <Button x:Name="FollowStop" Content="停止并保留当前参数" Click="StopExposureFollow_Click" IsEnabled="False"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="FollowStatus" Text="直接调整机身参数；与 P 档独立。" TextWrapping="Wrap" Margin="0,4"/>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel></ScrollViewer>
                 </TabItem>
 
                 <TabItem><TabItem.Header><TextBlock Text="图像" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>

@@ -32,4 +32,14 @@ if (CardInfo.Parse(Convert.FromHexString("000500000000000000000000000000000000")
     { Inserted: true, State: 0, HasCapacity: true, Total: 32768, Free: 16384 } ||
     CardInfo.Parse([0, 1]) != null)
     throw new Exception("Incorrect TF capacity response decoding");
-Console.WriteLine("Protocol, preview, timed capture and TF vectors passed");
+var follow = new ExposureFollowPlan(100, 800, 60, 200, 170, 1600);
+if (follow.Next(2, 400, 100, 280, false, out _) != new ExposureStep(ExposureAxis.Shutter, 80) ||
+    follow.Next(2, 400, 60, 280, false, out _) != new ExposureStep(ExposureAxis.Iso, 800) ||
+    follow.Next(2, 800, 60, 280, false, out _) != null ||
+    follow.Next(2, 800, 60, 280, true, out _) != new ExposureStep(ExposureAxis.Aperture, 250) ||
+    follow.Next(-2, 200, 200, 280, true, out _) != new ExposureStep(ExposureAxis.Iso, 100) ||
+    follow.Next(-2, 100, 200, 280, true, out _) != new ExposureStep(ExposureAxis.Aperture, 320) ||
+    follow.Next(0, 1600, 60, 280, false, out _) != new ExposureStep(ExposureAxis.Iso, 800) ||
+    follow.Next(-2, 100, 200, 1600, true, out _) != null)
+    throw new Exception("Incorrect exposure follow priority or bounds");
+Console.WriteLine("Protocol, preview, timed capture, TF and exposure vectors passed");

@@ -46,8 +46,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         SetupCombos();
         SetupMonitor();
+        SetupExposureFollow();
         Loaded += (_, _) => Init();
-        Closing += (_, e) => { if (_formattingCard) { e.Cancel = true; return; } if (_aimOrigin.HasValue || _aimSend is { IsCompleted: false }) { StopAim(); e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
+        Closing += (_, e) => { if (_exposureFollow != null) { _exposureFollow.Cancel(); e.Cancel = true; return; } if (_formattingCard) { e.Cancel = true; return; } if (_aimOrigin.HasValue || _aimSend is { IsCompleted: false }) { StopAim(); e.Cancel = true; return; } if (_trail != null) { _trail.Cancel(); e.Cancel = true; } };
         Closed += (_, _) => Cleanup();
         _video.FrameReady += OnFrame;
         _bus.Telemetry += OnTelemetry;
@@ -164,6 +165,7 @@ public partial class MainWindow : Window
     // -------------------------------------------------------------- video
     private void OnFrame(byte[] bgra)
     {
+        SampleExposure(bgra);
         if (_uiPending) return;
         _uiPending = true;
         var monitor = AnalyzeMonitor(bgra);
@@ -623,6 +625,7 @@ public partial class MainWindow : Window
 
     private void Reconnect_Click(object sender, RoutedEventArgs e)
     {
+        if (_exposureFollow != null) { _exposureFollow.Cancel(); return; }
         if (_trail != null || _formattingCard || _aimOrigin.HasValue || _aimSend is { IsCompleted: false }) return;
         _video.Stop();
         _bus.Dispose();
