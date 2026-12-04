@@ -9,14 +9,19 @@ using System.Threading.Tasks;
 
 namespace OsmoWin;
 
-internal sealed class AlbumTransfer(OsmoBus bus, string cameraIp, string bindIp)
+internal sealed class AlbumTransfer(OsmoBus bus, string cameraIp, string bindIp) : IDisposable
 {
     private static int _session;
 
-    internal async Task ReceiveAsync(AlbumWire.Entry? entry, Stream output, Action<long>? progress, CancellationToken token)
+    private TcpClient? _tcp;
+    private Process? _helper;
+
+    private async Task ConnectAsync(CancellationToken token)
     {
-        using var tcp = new TcpClient(AddressFamily.InterNetwork);
-        using var helper = new Process { StartInfo = new ProcessStartInfo(VideoPipeline.FindUdt())
+        if (_tcp != null) return;
+        var tcp = new TcpClient(AddressFamily.InterNetwork);
+        _tcp = tcp;
+        var helper = new Process { StartInfo = new ProcessStartInfo(VideoPipeline.FindUdt())
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
         }};
@@ -32,31 +37,35 @@ internal sealed class AlbumTransfer(OsmoBus bus, string cameraIp, string bindIp)
             if (line.StartsWith("CONNECTED ", StringComparison.Ordinal)) ready.TrySetResult(true);
             if (line.StartsWith("CONNECT_FAILED", StringComparison.Ordinal)) ready.TrySetResult(false);
         };
+        _helper = helper;
         if (!helper.Start()) throw new IOException("无法启动相册接收器。");
-        try
+        helper.BeginErrorReadLine();
+        await tcp.ConnectAsync(IPAddress.Loopback, await port.Task.WaitAsync(TimeSpan.FromSeconds(4), token), token);
+        if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(7), token)) throw new IOException("相册 UDT 9001 握手失败。");
+    }
+
+    internal async Task ReceiveAsync(AlbumWire.Entry? entry, Stream output, Action<long>? progress, CancellationToken token)
+    {
+        await ConnectAsync(token);
+        ushort sid = (ushort)Interlocked.Increment(ref _session);
+        byte kind = (byte)(entry == null ? 0 : 1);
+        void Send(byte[] data)
         {
-            helper.BeginErrorReadLine();
-            await tcp.ConnectAsync(IPAddress.Loopback, await port.Task.WaitAsync(TimeSpan.FromSeconds(4), token), token);
-            if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(7), token)) throw new IOException("相册 UDT 9001 握手失败。");
-            ushort sid = (ushort)Interlocked.Increment(ref _session);
-            byte kind = (byte)(entry == null ? 0 : 1);
-            void Send(byte[] data)
-            {
-                if (!bus.Send(1, 0, 0x26, data)) throw new IOException("相册指令发送失败。");
-            }
-            bool requested = false;
-            try
-            {
-                token.ThrowIfCancellationRequested();
-                Send(entry == null ? AlbumWire.ListRequest(sid) : AlbumWire.OriginalRequest(sid, entry.Index));
-                requested = true;
-                await ReadAsync(entry, output, progress, tcp.GetStream(), kind, sid, Send, token);
-            }
-            finally { if (requested) bus.Send(1, 0, 0x26, AlbumWire.Request(kind, 4, sid, [])); }
+            if (!bus.Send(1, 0, 0x26, data)) throw new IOException("相册指令发送失败。");
         }
-        finally
+        token.ThrowIfCancellationRequested();
+        Send(entry == null ? AlbumWire.ListRequest(sid) : AlbumWire.OriginalRequest(sid, entry.Index));
+        try { await ReadAsync(entry, output, progress, _tcp!.GetStream(), kind, sid, Send, token); }
+        finally { bus.Send(1, 0, 0x26, AlbumWire.Request(kind, 4, sid, [])); }
+    }
+
+    public void Dispose()
+    {
+        _tcp?.Dispose();
+        if (_helper is { } helper)
         {
-            try { if (!helper.HasExited) helper.Kill(); } catch (InvalidOperationException) { }
+            try { if (!helper.HasExited) helper.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+            helper.Dispose();
         }
     }
 

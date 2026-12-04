@@ -183,7 +183,7 @@
                 </TabItem>
 
                 <TabItem><TabItem.Header><TextBlock Text="对焦/延时" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>
-                    <StackPanel Margin="12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                         <TextBlock x:Name="TxtFocusMode" Text="对焦模式：等待读数…"/>
                         <WrapPanel Margin="0,4,0,12">
                             <Button Content="连续 AF" Click="ContinuousFocus_Click"/>
@@ -192,6 +192,7 @@
                         <TextBlock Text="轨迹延时 · 每到一站拍一张" FontWeight="SemiBold"/>
                         <TextBlock Text="先用云台对准起点并记录，再移动到终点。需插入正常 TF 卡；仅在操作区域无障碍时启动。" TextWrapping="Wrap" Margin="0,6"/>
                         <CheckBox x:Name="TrailStationary" Content="定点间隔拍摄（不移动云台）" Margin="0,6,0,4"/>
+                        <CheckBox x:Name="TrailUnlimited" Content="不限时 · 到端点后往返" Margin="0,2,0,4"/>
                         <CheckBox x:Name="TrailCountdown" Content="准备完成后倒计时 3 秒" Margin="0,2,0,4"/>
                         <Button Content="记录当前姿态为起点" Click="SaveTrailStart_Click"/>
                         <TextBlock x:Name="TxtTrailStart" Text="起点：未记录" Margin="0,4"/>
@@ -199,15 +200,22 @@
                             <TextBlock Text="时长（分钟）" VerticalAlignment="Center"/>
                             <TextBox x:Name="TrailDuration" Text="1" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,14,0"/>
                             <TextBlock Text="间隔（秒）" VerticalAlignment="Center"/>
-                            <TextBox x:Name="TrailInterval" Text="5" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,0,0"/>
+                            <TextBox x:Name="TrailInterval" Text="12" TextChanged="TrailPlan_Changed" Width="48" Margin="6,0,0,0"/>
                         </StackPanel>
+                        <TextBlock Text="不限时模式中，时长指往返的单程时长。" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="0,4,0,4">
+                            <TextBlock Text="成片秒数（空=自然）" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TrailOutputSeconds" Width="50" Margin="5,0,8,0"/>
+                            <TextBlock Text="FPS" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TrailOutputFps" Text="30" Width="40" Margin="5,0,0,0"/>
+                        </WrapPanel>
                         <WrapPanel>
                             <Button x:Name="BtnTrailStart" Content="用当前姿态作终点并开拍" Click="StartTrail_Click"/>
                             <Button x:Name="BtnTrailStop" Content="停止" Click="StopTrail_Click" IsEnabled="False"/>
                         </WrapPanel>
                         <TextBlock x:Name="TxtTrailPlan" Text="" TextWrapping="Wrap" Margin="0,4"/>
                         <TextBlock x:Name="TxtTrailStatus" Text="待机" TextWrapping="Wrap" Margin="0,6"/>
-                    </StackPanel>
+                    </StackPanel></ScrollViewer>
                 </TabItem>
 
                 <TabItem><TabItem.Header><TextBlock Text="取景" Foreground="Black" FontSize="13" Padding="6,2"/></TabItem.Header>

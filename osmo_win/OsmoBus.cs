@@ -31,6 +31,8 @@ public sealed class OsmoBus : IDisposable
     public byte[]? StorageState { get; private set; }
     public byte[]? CameraState { get; private set; }
     public byte[]? LensState { get; private set; }
+    internal sealed record ShotFile(uint Index, ulong Size);
+    internal event Action<ShotFile>? JpegCreated;
     public event Action? Telemetry;
 
     public bool Connect(string host, int port, string? sourceIp = null)
@@ -107,6 +109,8 @@ public sealed class OsmoBus : IDisposable
         }
         else if (p.Src == Camera && p.CmdSet == 0x02 && (p.Flags & 0x80) == 0)
         {
+            if (p.CmdId == 0x84 && p.Data is { Length: >= 17 } f && f[0] == 0)
+                JpegCreated?.Invoke(new(BinaryPrimitives.ReadUInt32LittleEndian(f.AsSpan(1)), BinaryPrimitives.ReadUInt64LittleEndian(f.AsSpan(5))));
             if (p.CmdId == 0x80) StorageState = p.Data;
             else if (p.CmdId == 0x81) CameraState = p.Data;
             else if (p.CmdId == 0x87) LensState = p.Data;

@@ -84,7 +84,8 @@ public partial class MainWindow
             requested = true;
             if (!await Task.Run(() => _bus.SetWorkMode(7), run.Token)) throw new IOException("无法请求相机进入回放。");
             await Task.Delay(500, run.Token);
-            await work(new AlbumTransfer(_bus, CameraIp, ip), run.Token);
+            using var transfer = new AlbumTransfer(_bus, CameraIp, ip);
+            await work(transfer, run.Token);
         }
         catch (OperationCanceledException) { TxtAlbum.Text = "操作已取消或超时，未保留不完整文件。"; }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or System.Net.Sockets.SocketException or System.ComponentModel.Win32Exception)

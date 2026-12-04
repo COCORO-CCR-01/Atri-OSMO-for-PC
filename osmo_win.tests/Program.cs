@@ -26,6 +26,9 @@ if (PreviewGeometry.AimRate(12) != 0 || PreviewGeometry.AimRate(-200) != -32 ||
 if (!TrailPlan.TryCreate(1, 7, out var plan) || plan.Count != 9 || plan.Due(0) != 0 ||
     plan.Due(8) != 60 || plan.IntervalSeconds != 7.5 || TrailPlan.TryCreate(1, 61, out _))
     throw new Exception("Incorrect duration-based shooting plan");
+if (plan.Position(0) != 0 || plan.Position(8) != 1 || plan.Position(12) != .5 || plan.Position(16) != 0 ||
+    !TrailPlan.TryCreate(int.MaxValue, 5, out var longPlan) || longPlan.DurationSeconds != 128849018820L)
+    throw new Exception("Incorrect unlimited ping-pong or long duration");
 if (CardInfo.Parse(Convert.FromHexString("000500000000000000000000000000000000")) is not
     { Inserted: true, State: 2, HasCapacity: false } ||
     CardInfo.Parse(Convert.FromHexString("00010080000000400000")) is not
