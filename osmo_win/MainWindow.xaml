@@ -165,6 +165,8 @@
                         <TextBlock Text="格式化会清空机内卡。请勿在操作中拔卡或断电。" TextWrapping="Wrap" Margin="0,4"/>
                         <TextBlock x:Name="TxtFormatCard" TextWrapping="Wrap" Margin="0,4"/>
                         <Separator Margin="0,10"/>
+                        <Button Content="读取机内文件索引" Click="DcfIndex_Click" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="TxtDcfIndex" TextWrapping="Wrap" Margin="0,4"/>
                         <Button Content="检查 FTP 媒体目录" Click="CameraFtp_Click" HorizontalAlignment="Left"/>
                         <TextBlock x:Name="TxtCameraFtp" TextWrapping="Wrap" Margin="0,4"/>
                     </StackPanel>
