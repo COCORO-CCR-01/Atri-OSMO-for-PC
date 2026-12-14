@@ -10,7 +10,7 @@
 
 ## Windows 启动器
 
-双击 [Start-Osmo.cmd](Start-Osmo.cmd) 打开 WPF 客户端；如果尚未生成 Release 版本，启动器会用本机 .NET 10 SDK 编译。运行需要 .NET 10 Desktop Runtime、仓库中的 UDT 接收器及 FFmpeg（放在程序旁、加入 PATH 或复用已安装的 imageio-ffmpeg 二进制）。
+双击 [Start-Osmo.cmd](Start-Osmo.cmd) 打开 WPF 客户端；如果尚未生成 Release 版本，启动器会用本机 .NET 10 SDK 编译。运行需要 .NET 10 Desktop Runtime、仓库中的 UDT 接收器及 FFmpeg（放在程序旁、加入 PATH 或复用已安装的 imageio-ffmpeg 二进制）。电脑要连到相机的无线热点（`OSMO_XXXXXX`）。一代 Osmo 的 Wi-Fi 仅支持热点（AP）模式，固件和 DUML 都没有加入家庭 Wi-Fi 的客户端模式；详见[协议记录](osmo_win/PROTOCOL.md)。
 
 取景区**左键**选择对焦点（忽略黑边）；**按住右键**并偏离按下位置来转云台，越远越快，拉回起点进入死区。松手、Esc 或窗口失焦发送零速。摇杆直接控制速度，不把航向折回 ±180°；实测云台总行程约 635°，不作为软件角度限位。需要精细微调时可用「云台」页的方向按钮。
 
